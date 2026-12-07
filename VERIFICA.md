@@ -77,3 +77,11 @@ Pressione di serie indicata dai costruttori: KTM 300 EXC 1,0/1,0 bar; Sherco SEF
   
   È una regola pratica.
 - **Fondo › Fresato** (molta aderenza, tipico delle piste da cross): compressione un po' più chiusa davanti e dietro, perché con tanto grip la moto si siede di più. È una regola pratica.
+
+## Aggiornamento v1.3.3
+
+- **Ritmo › Bucato senza salti** (buche in serie, niente salti):
+  - compressione un po' più aperta davanti e dietro, per assorbire le buche;
+  - estensione più veloce, perché la moto non si "impacchi" sulle buche in serie, come indica il manuale Honda per chi va a fondo corsa dopo una serie di buche.
+  
+  Gli scarti in click sono una regola pratica.
