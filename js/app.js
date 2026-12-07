@@ -28,7 +28,7 @@
   const saveDraft = () => store('ps.draft', draft);
   const saveAll = () => store('ps.saved', saved);
 
-  const S = { screen: 'home', tStep: 0, result: null, viewId: null, editing: false, sens: { end: 0, sym: 0, amt: 0, target: null, last: null }, sheet: null, query: '' };
+  const S = { screen: 'home', tStep: 0, tEdit: false, result: null, viewId: null, editing: false, sens: { end: 0, sym: 0, amt: 0, target: null, last: null }, sheet: null, query: '' };
 
   // ---- Utilità ----------------------------------------------------------------
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -159,22 +159,22 @@
     setAccent(draft.brand);
     const steps = D.TERRAIN;
     const done = S.tStep >= steps.length;
-    const crumbs = '<div class="crumbs">' + steps.map((s, i) => {
-      const v = answered(s);
-      const cls = i === S.tStep ? ' on' : v ? ' done' : '';
-      return '<button class="crumb' + cls + '" data-a="tstep" data-v="' + i + '">' + esc(v ? optName(s.key, draft[s.key]) : (i + 1) + ' · ' + s.label) + '</button>';
-    }).join('') + '</div>';
+    // Percorso guidato: una domanda alla volta, modifiche solo dal riepilogo finale
+    const crumbs = done ? '' :
+      '<div class="row" style="gap:10px"><div class="qdots" aria-hidden="true">' + steps.map((st, i) => '<i class="' + (i < S.tStep ? 'done' : i === S.tStep ? 'on' : '') + '"></i>').join('') + '</div>' +
+      '<div class="small">Domanda ' + (S.tStep + 1) + ' di ' + steps.length + (S.tEdit ? ' · modifica' : '') + '</div></div>';
     let body;
     if (!done) {
       const s = steps[S.tStep];
       const sel = ids(draft[s.key]);
       body = '<div class="q">' + s.q + '</div>' + (s.multi ? '<div class="hint" style="margin-top:-6px">Puoi sceglierne più di uno.</div>' : '') +
+        (S.tEdit ? '<button class="btn" data-a="tdone" style="align-self:flex-start">Annulla modifica</button>' : '') +
         '<div class="grid2">' + s.opts.map((o) =>
         '<button class="ttile' + (sel.includes(o.id) ? ' on' : '') + '" aria-pressed="' + sel.includes(o.id) + '" data-a="tpick" data-v="' + o.id + '">' + terrSvg(o.d) + '<span style="text-align:center">' + o.name + (o.sub ? '<br><span class="small">' + o.sub + '</span>' : '') + '</span></button>').join('') + '</div>' +
         (s.multi ? '<div class="grow"></div><button class="cta" data-a="tnext"' + (sel.length ? '' : ' disabled') + '>Avanti</button>' : '');
     } else {
-      body = '<div class="q">Il tuo percorso</div><div class="stack" style="gap:10px">' + steps.map((s, i) =>
-        '<button class="card row sum" style="flex-direction:row;text-align:left" data-a="tstep" data-v="' + i + '">' + terrSvg(optD(s.key, draft[s.key])) +
+      body = '<div class="q">Il tuo percorso</div><div class="hint" style="margin-top:-6px">Controlla le scelte: tocca una voce per cambiarla.</div><div class="stack" style="gap:10px">' + steps.map((s, i) =>
+        '<button class="card row sum" style="flex-direction:row;text-align:left" data-a="tedit" data-v="' + i + '">' + terrSvg(optD(s.key, draft[s.key])) +
         '<span class="fill"><span class="kicker">' + s.label + '</span><br><b style="font-size:17px">' + esc(optName(s.key, draft[s.key])) + '</b></span><span class="small">Cambia</span></button>').join('') + '</div>' +
         '<div class="grow"></div><button class="cta" data-a="calc">Calcola il setting</button>';
     }
@@ -378,7 +378,13 @@
 
   // ---- Azioni ----------------------------------------------------------------------------
   const A = {
-    back: () => { if (history.state && history.state.s && history.length > 1 && S.screen !== 'home') history.back(); else go('home'); },
+    back: () => {
+      if (S.screen === 'terreno') {   // nel percorso guidato "indietro" torna alla domanda precedente
+        if (S.tEdit) { S.tEdit = false; S.tStep = D.TERRAIN.length; render(); return; }
+        if (S.tStep > 0 && S.tStep < D.TERRAIN.length) { S.tStep--; render(); window.scrollTo(0, 0); return; }
+      }
+      if (history.state && history.state.s && history.length > 1 && S.screen !== 'home') history.back(); else go('home');
+    },
     go: (el) => go(el.dataset.v),
     new: () => { S.viewId = null; S.editing = false; go('moto'); },
     brand: (el) => { draft.brand = el.dataset.v; try { localStorage.setItem('ps.brand', draft.brand); } catch (e) {} setModel(null); saveDraft(); render(); },
@@ -394,9 +400,10 @@
     mw: (el) => { draft.mousseWear = Number(el.dataset.v); saveDraft(); render(); },
     kg: (el) => { draft.kg = Math.min(150, Math.max(40, draft.kg + Number(el.dataset.v))); saveDraft(); render(); },
     level: (el) => { draft.level = Number(el.dataset.v); saveDraft(); render(); },
-    toTerrain: () => { const i = D.TERRAIN.findIndex((s) => !answered(s)); S.tStep = i < 0 ? D.TERRAIN.length : i; go('terreno'); },
-    tstep: (el) => { const i = Number(el.dataset.v); const first = D.TERRAIN.findIndex((s) => !answered(s)); if (first < 0 || i <= first) { S.tStep = i; render(); } },
-    tnext: () => { const next = D.TERRAIN.findIndex((s, i) => i > S.tStep && !answered(s)); S.tStep = next < 0 ? D.TERRAIN.length : next; render(); window.scrollTo(0, 0); },
+    toTerrain: () => { S.tEdit = false; S.tStep = D.TERRAIN.every(answered) ? D.TERRAIN.length : 0; go('terreno'); },
+    tedit: (el) => { S.tEdit = true; S.tStep = Number(el.dataset.v); render(); window.scrollTo(0, 0); },
+    tdone: () => { S.tEdit = false; S.tStep = D.TERRAIN.length; render(); window.scrollTo(0, 0); },
+    tnext: () => { S.tStep = S.tEdit ? D.TERRAIN.length : S.tStep + 1; S.tEdit = false; render(); window.scrollTo(0, 0); },
     tpick: (el) => {
       const st = D.TERRAIN[S.tStep];
       if (st.multi) {
@@ -405,8 +412,7 @@
         saveDraft(); render(); return;
       }
       draft[st.key] = el.dataset.v; saveDraft();
-      const next = D.TERRAIN.findIndex((s, i) => i > S.tStep && !answered(s));
-      S.tStep = next < 0 ? D.TERRAIN.length : next; render(); window.scrollTo(0, 0);
+      S.tStep = S.tEdit ? D.TERRAIN.length : S.tStep + 1; S.tEdit = false; render(); window.scrollTo(0, 0);
     },
     calc: () => {
       if (draft.tires.same) draft.tires.rear = Object.assign({}, draft.tires.front);
