@@ -154,3 +154,5 @@ ul.plain { margin: 0; padding-left: 18px; display: flex; flex-direction: column;
 .sheet h2 { margin: 0; font-family: var(--display); font-weight: 800; font-size: 24px; text-transform: uppercase; }
 .toast { width: max-content; max-width: calc(100vw - 40px); text-align: center; position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 24px); transform: translateX(-50%); background: var(--text); color: var(--bg); font-weight: 700; border-radius: 14px; padding: 12px 18px; z-index: 20; box-shadow: 0 8px 24px rgba(0,0,0,.4); }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+
+.brandchip { flex-shrink: 0; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--display); font-weight: 800; font-size: 16px; letter-spacing: .5px; text-transform: uppercase; color: var(--on-accent); background: var(--accent); border-radius: 10px; padding: 6px 10px; }
