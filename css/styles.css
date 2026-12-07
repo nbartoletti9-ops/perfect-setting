@@ -156,3 +156,7 @@ ul.plain { margin: 0; padding-left: 18px; display: flex; flex-direction: column;
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 
 .brandchip { flex-shrink: 0; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--display); font-weight: 800; font-size: 16px; letter-spacing: .5px; text-transform: uppercase; color: var(--on-accent); background: var(--accent); border-radius: 10px; padding: 6px 10px; }
+.qdots { display: flex; gap: 6px; }
+.qdots i { width: 10px; height: 10px; border-radius: 5px; background: var(--line); }
+.qdots i.done { background: var(--accent); opacity: .5; }
+.qdots i.on { background: var(--accent); width: 26px; }
