@@ -127,3 +127,23 @@ Per i componenti non di serie non esiste un valore "standard" unico, perché dip
   - velocità alta: compressione più sostenuta, alte velocità del mono più chiuse, SAG +2 mm e forcella meno sfilata (−2 mm) per avere più stabilità.
   
   È una regola pratica.
+
+## Aggiornamento v1.6 – molle
+
+Nella schermata Moto, sotto la forcella e sotto il mono, c'è la **molla montata**. Ogni molla viene classificata rispetto a quella di serie in base alla rigidezza **K (N/mm)**: *Standard*, *Più dura (+1, +2, +3)* oppure *Più morbida (−1, −2, −3)*. Ogni gradino corrisponde a una fascia di circa 10 kg di peso del pilota, come nelle tabelle dei costruttori.
+
+| Moto | Forcella K (serie) | Mono K (serie) | Gradino | Fonte |
+|---|---|---|---|---|
+| KTM 350 EXC-F 2024-25 | 4,6 N/mm (4,4 / 4,6 / 4,8) | 72 N/mm (69 / 72 / 75) | 0,2 / 3 | Manuale d'uso KTM 350 EXC-F 2025 |
+| KTM 250/300 EXC 2024-25 | 4,4 N/mm (non dal manuale) | 69 N/mm (66 / 69 / 72) | 0,2 / 3 | Manuale d'uso KTM 2025 |
+| KTM 450 SX-F 2025 | aria | 45 N/mm (42 / 45 / 48) | – / 3 | Manuale d'uso KTM 450 SX-F 2025 |
+| Sherco 250/300 SEF 2024 | 4,2 N/mm (4,0 / 4,2 / 4,4) | 48 N/mm (46 / 48 / 50) | 0,2 / 2 | Manuale d'uso Sherco SEF 2024 |
+| Beta RR 2T 2023-24 | 0,42 kg/mm ≈ 4,1 N/mm | 5,2 kg/mm ≈ 51 N/mm | 0,2 / 2 | Beta – Sachs ZF Set Up 2023-24 |
+| Beta RR 4T 2023-24 | 0,48 kg/mm ≈ 4,7 N/mm | 5,4 kg/mm ≈ 53 N/mm | 0,2 / 2 | Beta – Sachs ZF Set Up 2023-24 |
+| Beta RR X-Pro 2T 2025 | 0,84 kg/mm ≈ 8,2 N/mm (molla singola) | 5,2 kg/mm ≈ 51 N/mm | 0,4 / 2 | Beta – Sachs ZF settings list 2025 |
+| Beta RR X-Pro 4T 2025 | 0,96 kg/mm ≈ 9,4 N/mm (molla singola) | 5,4 kg/mm ≈ 53 N/mm | 0,4 / 2 | Beta – Sachs ZF settings list 2025 |
+| Beta RR Race / RX 300 / RX 450 2025 | 4,4 / 4,3 / 4,9 N/mm | 52 / 52 / 54 N/mm | 0,2 / 2 | Beta – KYB settings list 2025 |
+
+Dove il costruttore non indica la fascia di peso, l'app usa 75-85 kg.
+
+Nel calcolo la molla sposta la fascia di peso. Con una molla +1 su un pilota di 95 kg, per esempio, l'app non corregge più i click come se la moto fosse "sotto-mollata". L'app consiglia anche la molla adatta al tuo peso.
