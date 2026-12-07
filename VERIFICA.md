@@ -100,3 +100,22 @@ Pressione di serie indicata dai costruttori: KTM 300 EXC 1,0/1,0 bar; Sherco SEF
 - **Terreno guidato**: le domande arrivano una alla volta, con l'indicatore "Domanda X di 4".
   - "Indietro" riporta alla domanda precedente.
   - Le scelte si cambiano solo dal riepilogo finale: tocchi la voce, la modifichi e torni direttamente al riepilogo.
+
+## Aggiornamento v1.5.1 – componenti installabili
+
+Nella scelta di forcella e mono l'elenco è diviso per marca. Il componente montato di serie sulla moto scelta è indicato con "Di serie sulla tua moto".
+
+- **WP**:
+  - forcelle di serie XACT a molla, XPLOR e XACT AER;
+  - Pro Components con tecnologia Cone Valve: XACT PRO 7548, XPLOR PRO 7548, XACT PRO 7448 AER e il kit XPLOR PRO 6500 Cartridge;
+  - mono XPLOR PDS e XACT a leveraggio;
+  - mono XACT/XPLOR PRO 8950 **Supertrax** e WP Trax, con il registro **TXN**;
+  - mono XPLOR PRO 8946.
+- **Dal Soggio**: cartuccia Sphere, kit XP-One per XPLOR, forcella FSR-48.
+- **KYB**: 48 a molla, SSS, A-Kit (forcella e mono).
+- **Showa**: 49 a molla, A-Kit, SFF-Air TAC.
+- **Sachs ZF**: 48, 48 SHC, mono 46.
+- **Öhlins**: RXF 48 a molla, RXF 48 Air, mono TTX 44.
+- **Altri**: Andreani (cartuccia MHS), Reiger, TM, Marzocchi, e "Altro / revisionato".
+
+Per i componenti non di serie non esiste un valore "standard" unico, perché dipende dalla taratura del preparatore. L'app li segna come "Non verificato" e chiede di inserire i click di partenza.
