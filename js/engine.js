@@ -151,8 +151,8 @@
 
   /** Pressione gomme consigliata (solo con camera d'aria). */
   function tirePressure(draft, diff) {
-    const base = { linea: [0.95, 0.85], cross: [0.95, 0.9], pistaenduro: [0.95, 0.9], fettucciato: [0.9, 0.85], bosco: [0.9, 0.8], hard: [0.7, 0.6], dune: [1.0, 0.9] };
-    const g = { canali: 0, fango: -0.05, sassi: -0.05, radici: -0.1, erba: -0.05, dura: 0.05, sabbia: 0 };
+    const base = { motorally: [1.0, 0.95], linea: [0.95, 0.85], cross: [0.95, 0.9], pistaenduro: [0.95, 0.9], fettucciato: [0.9, 0.85], bosco: [0.9, 0.8], hard: [0.7, 0.6], dune: [1.0, 0.9] };
+    const g = { fresato: 0, canali: 0, fango: -0.05, sassi: -0.05, radici: -0.1, erba: -0.05, dura: 0.05, sabbia: 0 };
     let [f, r] = base[draft.place] || [0.9, 0.8];
     const gs = ids(draft.ground);
     const gripOpt = findOpt('grip', draft.grip);
