@@ -12,7 +12,7 @@
   const fix = (v, step) => (step < 1 ? Number(round(v, step).toFixed(2)) : Math.round(v));
 
   // Massimo scarto applicato rispetto al valore di serie
-  const CAP = { fc: 6, fr: 6, sl: 6, sr: 6, sh: 4, sag: 8, fa: 1.0 };
+  const CAP = { fc: 6, fr: 6, sl: 6, sr: 6, sh: 4, sag: 8, fa: 1.0, fh: 5 };
 
   const shockAdj = (id) => (D.SHOCKS[id] && D.SHOCKS[id].adj) || D.SHOCK_ADJ;
 
@@ -50,7 +50,7 @@
     const stock = stockFor(draft, overrides);
     const fork = D.FORKS[draft.fork] || D.FORKS['custom-fork'];
     const isAir = fork.adj.includes('air');
-    const fx = { fc: 0, fr: 0, fa: 0, sl: 0, sh: 0, sr: 0, sag: 0 };
+    const fx = { fc: 0, fr: 0, fa: 0, sl: 0, sh: 0, sr: 0, sag: 0, fh: 0 };
     const why = [];
     const notes = [];
     const add = (o, reason) => {
@@ -135,6 +135,12 @@
     setv('fork', 'comp', fx.fc);
     setv('fork', 'reb', fx.fr);
     if (isAir) setv('fork', 'air', fx.fa); // più peso = più aria
+    setv('fork', 'height', round(fx.fh, 1));
+    if (val.fork.height !== 0) {
+      notes.push('Sfilamento forcella ' + (val.fork.height > 0 ? '+' : '') + val.fork.height + ' mm rispetto alla posizione di serie' +
+        (D.FH_NOTE[draft.brand] ? ' (' + D.FH_NOTE[draft.brand] + ')' : '') +
+        ': stringi le viti delle piastre alla coppia del libretto e controlla che a forcella tutta compressa la ruota non tocchi il parafango.');
+    }
     const sAdj = shockAdj(draft.shock);
     setv('shock', 'lsc', fx.sl);
     if (sAdj.includes('hscc')) setv('shock', 'hscc', round(fx.sh, 1)); // registro a click (es. ZF)
@@ -179,7 +185,7 @@
     if (key === 'hsc') { n = amount ? 2 : 1; stepDelta = n * 0.25; }
     else if (key === 'sag') { n = amount ? 4 : 2; stepDelta = n; }
     else { n = amount ? base + 1 : Math.max(1, base - 1); stepDelta = n; }
-    const from = values[end][key];
+    const from = values[end][key] !== undefined ? values[end][key] : 0; // sfilamento assente nei setting vecchi = posizione di serie
     const to = fix(clamp(from + dir * stepDelta, meta.min, meta.max), meta.step);
     const next = JSON.parse(JSON.stringify(values));
     next[end][key] = to;

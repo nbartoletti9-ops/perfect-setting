@@ -43,9 +43,11 @@
   const bikeName = (d) => d.brand + ' ' + d.model;
   const brandColor = (b) => (D.BRANDS[b] || D.BRANDS.KTM).color;
   const curSaved = () => saved.find((s) => s.id === S.viewId);
+  const isCustomModel = () => !(D.BRANDS[draft.brand].models.some((m) => m.name === draft.model));
   const compOf = (tt) => (tt && tt.comp != null ? tt.comp : D.compoundOf(tt && tt.model));
 
   function setAccent(brand) {
+    S.brand = D.BRANDS[brand] ? brand : null;
     const c = brandColor(brand);
     document.documentElement.style.setProperty('--accent', c);
     const m = document.querySelector('meta[name=theme-color]');
@@ -67,9 +69,10 @@
   const terrSvg = (d) => '<svg viewBox="0 0 48 48" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + d + '"/></svg>';
   const tread = (h) => '<svg width="30" height="16" viewBox="0 0 30 16" aria-hidden="true">' + [1, 12, 23].map((x) => '<rect x="' + x + '" y="' + (15 - h) + '" width="6" height="' + h + '" rx="1" fill="currentColor"/>').join('') + '</svg>';
 
-  const header = (title, kicker, backTo) =>
+  const header = (title, kicker) =>
     '<div class="top"><button class="icon-btn" data-a="back" aria-label="Indietro">' + I.back + '</button>' +
-    '<div class="titles">' + (kicker ? '<div class="kicker">' + esc(kicker) + '</div>' : '') + '<h1>' + esc(title) + '</h1></div></div>';
+    '<div class="titles">' + (kicker ? '<div class="kicker">' + esc(kicker) + '</div>' : '') + '<h1>' + esc(title) + '</h1></div>' +
+    (S.brand ? '<span class="brandchip">' + esc(S.brand) + '</span>' : '') + '</div>';
   const progress = (n) => '<div class="progress" aria-label="Passo ' + n + ' di 4">' + [1, 2, 3, 4].map((i) => '<i class="' + (i <= n ? 'on' : '') + '"></i>').join('') + '</div>';
 
   // ---- Schermate ------------------------------------------------------------------
@@ -89,7 +92,7 @@
       '<button class="tile outline" data-a="go" data-v="sensazioni"><span style="color:var(--accent)">' + I.sliders + '</span><span><span class="t">Cosa senti?</span><span class="d" style="display:block">Descrivi il comportamento, ti dico quanti click</span></span></button>' +
       '<button class="tile" data-a="go" data-v="salvati">' + I.bookmark + '<span><span class="t">I miei setting</span><span class="d" style="display:block">' +
         (saved.length ? saved.length + (saved.length === 1 ? ' salvato' : ' salvati') + ' · ultimo: “' + esc(last.name) + '”' : 'Nessun setting salvato') + '</span></span></button>' +
-      '<div class="grow"></div><div class="small" style="text-align:center">Valori indicativi: parti sempre dal setting di serie e verifica il SAG.</div>' +
+      '<div class="grow"></div><div class="small" style="text-align:center">Valori indicativi: parti sempre dal setting di serie e verifica il SAG.<br>Database modelli: ' + D.DB_DATE + ' · app v' + D.APP_VERSION + '</div>' +
     '</div>';
   };
 
@@ -97,13 +100,17 @@
     setAccent(draft.brand);
     const B = D.BRANDS[draft.brand];
     const st = E.stockFor(draft, overrides);
+    const isCustom = isCustomModel();
     return '<div class="screen">' + header('Moto e sospensioni', 'Passo 1 di 4') + progress(1) +
       '<div class="label">Marca</div><div class="grid3">' +
         Object.keys(D.BRANDS).map((b) => '<button class="opt' + (b === draft.brand ? ' on' : '') + '" data-a="brand" data-v="' + b + '">' + b + '</button>').join('') +
       '</div>' +
       '<label class="label" for="modello">Modello e anno</label><div class="row">' +
-        '<select id="modello" class="field fill" data-f="model">' + B.models.map((m) => '<option' + (m.name === draft.model ? ' selected' : '') + '>' + esc(m.name) + '</option>').join('') + '</select>' +
+        '<select id="modello" class="field fill" data-f="model">' + B.models.map((m) => '<option' + (m.name === draft.model ? ' selected' : '') + '>' + esc(m.name) + '</option>').join('') +
+          '<option value="__altro"' + (isCustom ? ' selected' : '') + '>Altro modello…</option></select>' +
         '<select class="field" style="width:112px" aria-label="Anno" data-f="year">' + D.YEARS.map((y) => '<option' + (y === draft.year ? ' selected' : '') + '>' + y + '</option>').join('') + '</select></div>' +
+      (isCustom ? '<label class="small" for="nomemod">Nome del modello (non ancora in elenco)</label><input id="nomemod" class="field" data-f="customName" maxlength="30" value="' + esc(draft.model) + '">' +
+        '<div class="hint" style="margin-top:-6px">Scegli qui sotto forcella e mono e inserisci i click di serie dal libretto.</div>' : '') +
       '<div class="card"><div class="row"><div class="label fill">Sospensioni</div>' + statusBadge(st.status) + '</div>' +
         '<div class="row">' + I.fork + '<div class="fill"><div class="small">Forcella</div><b>' + esc(FK(draft.fork).name) + '</b></div><button class="btn" data-a="sheet" data-v="fork">Cambia</button></div>' +
         '<div class="row">' + I.shock + '<div class="fill"><div class="small">Mono</div><b>' + esc(SH(draft.shock).name) + '</b></div><button class="btn" data-a="sheet" data-v="shock">Cambia</button></div>' +
@@ -191,7 +198,7 @@
     if (Math.abs(delta) < 0.001) return '<span class="badge">=</span>';
     const sign = delta > 0 ? '+' : '−';
     const txt = sign + num(Math.abs(Number(delta.toFixed(2))));
-    if (key === 'sag') return '<span class="badge">' + txt + '</span>';
+    if (key === 'sag' || key === 'height') return '<span class="badge">' + txt + '</span>';
     const soft = key === 'air' ? delta < 0 : delta > 0;
     return '<span class="badge ' + (soft ? 'soft' : 'hard') + '">' + txt + '</span>';
   }
@@ -210,11 +217,12 @@
     const rows = (end, keys) => keys.map((k) => {
       const meta = D.ADJ[k];
       const v = r.values[end][k];
-      const st = r.stock[end][k];
+      const st = r.stock[end][k] || 0;
       const unit = meta.unit;
-      return '<div class="vrow"><div class="n">' + meta.label + '</div>' + (S.editing ? '' : badge(k, v - st)) +
+      const shown = meta.rel ? (v > 0 ? '+' : v < 0 ? '−' : '') + num(Math.abs(v)) : num(v);
+      return '<div class="vrow"><div class="n">' + meta.label + '</div>' + (S.editing || meta.rel ? '' : badge(k, v - st)) +
         (S.editing ? '<button class="step" data-a="tw" data-end="' + end + '" data-k="' + k + '" data-v="-1" aria-label="Diminuisci ' + meta.label + '">−</button>' : '') +
-        '<div class="v">' + num(v) + '<small> ' + unit + '</small></div>' +
+        '<div class="v">' + shown + '<small> ' + unit + '</small></div>' +
         (S.editing ? '<button class="step" data-a="tw" data-end="' + end + '" data-k="' + k + '" data-v="1" aria-label="Aumenta ' + meta.label + '">+</button>' : '') + '</div>';
     }).join('');
     const forkAdj = FK(r.d.fork).adj;
@@ -233,7 +241,7 @@
         '<input id="nome" class="field fill" maxlength="40" value="' + esc(suggestName(r.d)) + '">' +
         '<button class="cta" style="min-height:56px;font-size:22px;padding:0 18px" data-a="save">Salva</button></div></div>';
     return '<div class="screen" style="gap:12px">' + header(r.saved ? r.saved.name : 'Il tuo setting', kicker) +
-      '<div class="card" style="gap:6px"><div><div class="group-title">FORCELLA</div><div class="small">' + esc(FK(r.d.fork).name) + '</div></div>' + rows('fork', forkAdj) + '</div>' +
+      '<div class="card" style="gap:6px"><div><div class="group-title">FORCELLA</div><div class="small">' + esc(FK(r.d.fork).name) + '</div></div>' + rows('fork', forkAdj.filter((k) => r.values.fork[k] !== undefined)) + '</div>' +
       '<div class="card" style="gap:6px"><div><div class="group-title">MONO</div><div class="small">' + esc(SH(r.d.shock).name) + '</div></div>' + rows('shock', E.shockAdj(r.d.shock).filter((k) => r.values.shock[k] !== undefined)) + '</div>' +
       press +
       '<div class="small">Click contati da tutto chiuso (senso orario). Badge = scarto dal setting di serie: <b style="color:var(--soft)">verde più aperto/morbido</b>, <b style="color:var(--hard)">arancio più chiuso/duro</b>.</div>' +
@@ -271,7 +279,8 @@
     const pv = E.correct(tg.values, sym, S.sens.amt).change;
     const meta = D.ADJ[pv.key];
     let dialN, dialU, verb, from;
-    if (pv.key === 'hsc') { dialN = pv.n + '/4'; dialU = 'giro'; verb = (pv.dir > 0 ? 'APRI ' : 'CHIUDI ') + (pv.n === 1 ? '¼' : '½') + ' DI GIRO'; from = 'da ' + num(pv.from) + ' a ' + num(pv.to) + ' giri da tutto chiuso'; }
+    if (pv.key === 'height') { dialN = pv.n; dialU = 'mm'; verb = (pv.dir > 0 ? 'SFILA ' : 'RIENTRA ') + pv.n + ' MM'; from = 'steli da ' + (pv.from > 0 ? '+' : '') + pv.from + ' a ' + (pv.to > 0 ? '+' : '') + pv.to + ' mm rispetto alla posizione di serie'; }
+    else if (pv.key === 'hsc') { dialN = pv.n + '/4'; dialU = 'giro'; verb = (pv.dir > 0 ? 'APRI ' : 'CHIUDI ') + (pv.n === 1 ? '¼' : '½') + ' DI GIRO'; from = 'da ' + num(pv.from) + ' a ' + num(pv.to) + ' giri da tutto chiuso'; }
     else if (pv.key === 'sag') { dialN = pv.n; dialU = 'mm'; verb = (pv.dir > 0 ? 'AUMENTA' : 'RIDUCI') + ' SAG DI ' + pv.n + ' MM'; from = 'da ' + pv.from + ' a ' + pv.to + ' mm: ' + (pv.dir > 0 ? 'togli' : 'aggiungi') + ' precarico molla'; }
     else { dialN = pv.n; dialU = 'click'; verb = (pv.dir > 0 ? 'APRI ' : 'CHIUDI ') + pv.n + ' CLICK'; from = 'da ' + pv.from + ' a ' + pv.to + ' click da tutto chiuso'; }
     if (pv.atLimit) from = 'Il registro è già a fine corsa: serve una revisione o una molla diversa.';
@@ -322,7 +331,7 @@
         '<button class="step" data-a="stk" data-end="' + end + '" data-k="' + key + '" data-v="1" aria-label="Aumenta">+</button></div>'; };
       inner = '<h2>Valori di serie</h2><div class="hint">' + esc(bikeName(draft)) + ' ' + draft.year + ' – copia i valori dal libretto d’uso. Click contati da tutto chiuso.</div>' +
         '<div class="small">' + esc(statusText(st)) + '</div>' +
-        '<div class="card" style="gap:4px">' + FK(draft.fork).adj.map((a) => r('fork', a)).join('') + E.shockAdj(draft.shock).map((a) => r('shock', a)).join('') + '</div>' +
+        '<div class="card" style="gap:4px">' + FK(draft.fork).adj.filter((a) => !D.ADJ[a].rel).map((a) => r('fork', a)).join('') + E.shockAdj(draft.shock).map((a) => r('shock', a)).join('') + '</div>' +
         '<button class="btn" data-a="stkReset">Ripristina valori precaricati</button>';
     } else if (k === 'del') {
       inner = '<h2>Eliminare il setting?</h2><div class="hint">“' + esc(curSaved() ? curSaved().name : '') + '” verrà cancellato da questo telefono.</div>' +
@@ -355,7 +364,8 @@
   }
 
   function setModel(name) {
-    const info = D.bikeInfo(draft.brand, name, draft.year);
+    if (name === '__altro') { draft.model = 'Nuovo modello'; draft.fork = 'custom-fork'; draft.shock = 'custom-shock'; return; }
+    const info = D.bikeInfo(draft.brand, name || D.BRANDS[draft.brand].models[0].name, draft.year);
     draft.model = info.model.name; draft.fork = info.fork; draft.shock = info.shock;
   }
   function editOverride(fn) {
@@ -463,7 +473,8 @@
     const f = el.dataset && el.dataset.f;
     if (!f) return;
     if (f === 'model') { setModel(el.value); saveDraft(); render(); }
-    else if (f === 'year') { draft.year = Number(el.value); setModel(draft.model); saveDraft(); render(); }
+    else if (f === 'year') { draft.year = Number(el.value); if (!isCustomModel()) setModel(draft.model); saveDraft(); render(); }
+    else if (f === 'customName') { draft.model = el.value.trim() || 'Nuovo modello'; saveDraft(); }
     else if (f === 'tire') {
       const tt = draft.tires[el.dataset.end]; tt.model = el.value; tt.comp = D.compoundOf(el.value);
       if (draft.tires.same) draft.tires.rear = Object.assign({}, tt);

@@ -18,7 +18,10 @@
     lsc:   { label: 'Comp. basse velocità',  unit: 'click', step: 1,    min: 0,   max: 30 },
     hsc:   { label: 'Comp. alte velocità',   unit: 'giri',  step: 0.25, min: 0,   max: 3 },
     hscc:  { label: 'Comp. alte velocità',   unit: 'click', step: 1,    min: 0,   max: 30 },
-    sag:   { label: 'SAG in sella',          unit: 'mm',    step: 1,    min: 90,  max: 120 }
+    sag:   { label: 'SAG in sella',          unit: 'mm',    step: 1,    min: 90,  max: 120 },
+    // Sfilamento degli steli sopra la piastra superiore, in mm RISPETTO ALLA POSIZIONE DI SERIE
+    // (+ = steli più sfilati: anteriore più basso, sterzo più rapido; − = più stabilità)
+    height: { label: 'Sfilamento forcella',  unit: 'mm',    step: 1,    min: -5,  max: 10, rel: true }
   };
 
   // ---- Forcelle ---------------------------------------------------------------
@@ -35,6 +38,14 @@
     'marzocchi-48':  { name: 'Marzocchi 48',                 adj: ['comp', 'reb'],        stock: { comp: 12, reb: 12 } },
     'ohlins-ttx':    { name: 'Öhlins TTX',                   adj: ['comp', 'reb'],        stock: { comp: 10, reb: 10 } },
     'custom-fork':   { name: 'Altra / revisionata',          adj: ['comp', 'reb'],        stock: { comp: 12, reb: 12 } }
+  };
+
+  // Tutte le forcelle hanno anche lo sfilamento (0 = posizione di serie)
+  Object.keys(FORKS).forEach((k) => { FORKS[k].adj = FORKS[k].adj.concat('height'); FORKS[k].stock.height = 0; });
+  const FH_NOTE = {
+    KTM: 'posizione di serie KTM: 2ª scanalatura (dall’alto) a filo della piastra superiore',
+    Husqvarna: 'posizione di serie: vedi libretto (sui modelli KTM-gruppo è la 2ª scanalatura a filo della piastra)',
+    GasGas: 'posizione di serie: vedi libretto (sui modelli KTM-gruppo è la 2ª scanalatura a filo della piastra)'
   };
 
   // ---- Mono -----------------------------------------------------------------
@@ -131,8 +142,10 @@
   /** Modello e generazione (anni) che corrispondono alla scelta. */
   function bikeInfo(brand, model, year) {
     const B = BRANDS[brand];
-    const mdl = B && (B.models.find((x) => x.name === model) || B.models[0]);
-    if (!mdl) return null;
+    if (!B) return null;
+    const mdl = B.models.find((x) => x.name === model);
+    // Modello non in elenco (es. appena uscito): sospensioni da scegliere, valori dal libretto
+    if (!mdl) return { model: { name: model || 'Altro modello', fork: 'custom-fork', shock: 'custom-shock', gens: [], custom: true }, gen: null, fork: 'custom-fork', shock: 'custom-shock' };
     const gen = mdl.gens.find((g) => year >= g.years[0] && year <= g.years[1]) || null;
     return { model: mdl, gen, fork: (gen && gen.fork) || mdl.fork, shock: (gen && gen.shock) || mdl.shock };
   }
@@ -178,20 +191,20 @@
     { key: 'place', label: 'Dove', q: 'Dove giri oggi?', opts: [
       { id: 'cross', name: 'Pista cross', d: 'M4 40h12l10-14 6 14h12M18 16c6-6 14-6 20 0', fx: { fc: -2, sl: -2, sh: -1, sag: -2 } },
       { id: 'pistaenduro', name: 'Pista da enduro', d: 'M12 38c-9 0-9-16 0-16h6l6-8h12c9 0 9 24 0 24zM30 14V4l7 3-7 3', fx: { fc: -1, sl: -1 } },
-      { id: 'fettucciato', name: 'Fettucciato da gara', d: 'M6 42V12M24 42V12M42 42V12M6 17l18 6 18-6M6 27l18 6 18-6', fx: { fc: 1, sl: 1, sag: -3 } },
-      { id: 'linea', name: 'Linea', sub: 'Bosco veloce cronometrato', d: 'M10 42V32M5 32l5-10 5 10zM22 42V30M16 30l6-12 6 12zM36 16a9 9 0 1 0 0.1 0M36 10v6l4 3M33 4h6', fx: { fc: -1, sl: -1, sh: -1 } },
-      { id: 'motorally', name: 'Motorally', sub: 'Lungo, veloce, con roadbook', d: 'M4 42c6-8 2-16 10-22s14-8 14-16M28 20h16v22H28zM32 34l4-6 4 6M36 28v10', fx: { fc: -1, sh: -1, sag: 3 } },
-      { id: 'bosco', name: 'Enduro / bosco', d: 'M12 40V30M6 30l6-12 6 12zM34 40V28M26 28l8-16 8 16zM4 40h40', fx: { fc: 1, sl: 1, sr: -1 } },
-      { id: 'hard', name: 'Hard enduro', d: 'M4 40l10-18 8 8 8-16 14 26zM18 14l4-6', fx: { fc: 3, sl: 3, sh: 1, fr: -1, sr: -2, sag: 5 } },
-      { id: 'dune', name: 'Sabbia / dune', d: 'M4 34c8-8 14-8 20 0s12 8 20 0M4 42c8-6 14-6 20 0s12 6 20 0M34 6a4 4 0 1 0 0.1 0', fx: { fc: -2, sl: -2, fr: -1, sr: -1, sag: 5 } }
+      { id: 'fettucciato', name: 'Fettucciato da gara', d: 'M6 42V12M24 42V12M42 42V12M6 17l18 6 18-6M6 27l18 6 18-6', fx: { fc: 1, sl: 1, sag: -3, fh: 3 } },
+      { id: 'linea', name: 'Linea', sub: 'Bosco veloce cronometrato', d: 'M10 42V32M5 32l5-10 5 10zM22 42V30M16 30l6-12 6 12zM36 16a9 9 0 1 0 0.1 0M36 10v6l4 3M33 4h6', fx: { fc: -1, sl: -1, sh: -1, fh: -2 } },
+      { id: 'motorally', name: 'Motorally', sub: 'Lungo, veloce, con roadbook', d: 'M4 42c6-8 2-16 10-22s14-8 14-16M28 20h16v22H28zM32 34l4-6 4 6M36 28v10', fx: { fc: -1, sh: -1, sag: 3, fh: -3 } },
+      { id: 'bosco', name: 'Enduro / bosco', d: 'M12 40V30M6 30l6-12 6 12zM34 40V28M26 28l8-16 8 16zM4 40h40', fx: { fc: 1, sl: 1, sr: -1, fh: 1 } },
+      { id: 'hard', name: 'Hard enduro', d: 'M4 40l10-18 8 8 8-16 14 26zM18 14l4-6', fx: { fc: 3, sl: 3, sh: 1, fr: -1, sr: -2, sag: 5, fh: 2 } },
+      { id: 'dune', name: 'Sabbia / dune', d: 'M4 34c8-8 14-8 20 0s12 8 20 0M4 42c8-6 14-6 20 0s12 6 20 0M34 6a4 4 0 1 0 0.1 0', fx: { fc: -2, sl: -2, fr: -1, sr: -1, sag: 5, fh: -3 } }
     ] },
     { key: 'ground', label: 'Fondo', q: 'Com’è il fondo?', multi: true, opts: [
       { id: 'fango', name: 'Fango', d: 'M4 38c6-4 10 4 16 0s10-4 16 0 6 2 8 0M16 26c-3-4-3-8 0-12 3 4 3 8 0 12zM30 28c-3-4-3-8 0-12 3 4 3 8 0 12z', fx: { fc: -1, sl: -1, fr: -1, sr: -1, sag: -5 } },
       { id: 'dura', name: 'Terra dura', d: 'M4 40h40M8 40l6-8 6 4 6-10 6 6 6-4 4 12M14 32l2-6M26 26l-2-6', fx: { fc: 1, sl: 1 } },
       { id: 'sassi', name: 'Sassi e pietre', d: 'M6 40c0-6 4-10 10-10s8 4 8 10zM24 40c0-8 6-14 12-14s8 6 8 14zM14 24c0-4 3-6 6-6s5 2 5 6z', fx: { fc: 2, sl: 1, sh: 1, sr: -1 } },
       { id: 'radici', name: 'Radici', d: 'M24 4v16M24 20c-6 6-14 8-20 8M24 20c6 6 14 8 20 8M24 20v20M14 30c-2 4-2 8 0 10M34 30c2 4 2 8 0 10', fx: { fc: 2, sl: 2, fr: -1, sr: -2 } },
-      { id: 'sabbia', name: 'Sabbia', d: 'M4 38c8-6 14-6 20 0s12 6 20 0M12 26h1M20 22h1M30 24h1M36 18h1M16 16h1', fx: { fc: -1, sl: -1, sr: -1, sag: 3 } },
-      { id: 'canali', name: 'Canali', d: 'M4 42c6-10 10-26 12-36M14 42c4-10 6-26 6-36M30 42c-2-10-4-26-4-36M42 42c-4-10-8-26-10-36M10 30h10M28 30h10', fx: { fc: -1, sag: 2 } },
+      { id: 'sabbia', name: 'Sabbia', d: 'M4 38c8-6 14-6 20 0s12 6 20 0M12 26h1M20 22h1M30 24h1M36 18h1M16 16h1', fx: { fc: -1, sl: -1, sr: -1, sag: 3, fh: -2 } },
+      { id: 'canali', name: 'Canali', d: 'M4 42c6-10 10-26 12-36M14 42c4-10 6-26 6-36M30 42c-2-10-4-26-4-36M42 42c-4-10-8-26-10-36M10 30h10M28 30h10', fx: { fc: -1, sag: 2, fh: -1 } },
       { id: 'fresato', name: 'Fresato', sub: 'Molta aderenza (piste cross)', d: 'M4 42h40M6 35c4-3 8-3 12 0s8 3 12 0 8-3 12 0M6 27c4-3 8-3 12 0s8 3 12 0 8-3 12 0M14 19l2-5M24 17l2-5M34 19l2-5', fx: { fc: -1, sl: -1 } },
       { id: 'erba', name: 'Erba bagnata', d: 'M8 40c0-10 2-18 6-24M16 40c0-8 4-14 8-18M28 40c0-10-2-18-6-26M36 40c0-8 2-14 6-18M38 6c-2 3-2 6 0 8 2-2 2-5 0-8z', fx: { fc: 2, sl: 2, sr: -1 } }
     ] },
@@ -203,11 +216,11 @@
       { id: 'g5', name: 'Molto alta', d: bars(5), fx: { fc: -1, sl: -2, sh: -1 } }
     ] },
     { key: 'pace', label: 'Ritmo', q: 'Com’è il tracciato?', opts: [
-      { id: 'veloce', name: 'Veloce e aperto', d: 'M4 24h24M8 16h16M10 32h14M30 12l12 12-12 12', fx: { fc: -2, sl: -1, sh: -1 } },
+      { id: 'veloce', name: 'Veloce e aperto', d: 'M4 24h24M8 16h16M10 32h14M30 12l12 12-12 12', fx: { fc: -2, sl: -1, sh: -1, fh: -2 } },
       { id: 'misto', name: 'Misto', d: 'M4 36c8 0 8-24 16-24s8 24 16 24 6-12 8-12', fx: {} },
-      { id: 'tecnico', name: 'Lento e tecnico', d: 'M8 42h28c6 0 6-10 0-10H14c-6 0-6-10 0-10h20c6 0 6-10 0-10H10', fx: { fc: 2, sl: 2, sr: -1 } },
+      { id: 'tecnico', name: 'Lento e tecnico', d: 'M8 42h28c6 0 6-10 0-10H14c-6 0-6-10 0-10h20c6 0 6-10 0-10H10', fx: { fc: 2, sl: 2, sr: -1, fh: 2 } },
       { id: 'bucato', name: 'Bucato senza salti', sub: 'Buche in serie, niente salti', d: 'M2 34c3-6 6-6 9 0s6 6 9 0 6-6 9 0 6 6 9 0 6-6 10 0M2 42h44', fx: { fc: 1, sl: 1, fr: 1, sr: 1 } },
-      { id: 'salti', name: 'Salti e buche', d: 'M2 36c4-10 8-10 12 0s8 10 12 0 8-10 12 0 6-6 10-6', fx: { fc: -2, sl: -2, sh: -2, fr: 1, sr: 1 } }
+      { id: 'salti', name: 'Salti e buche', d: 'M2 36c4-10 8-10 12 0s8 10 12 0 8-10 12 0 6-6 10-6', fx: { fc: -2, sl: -2, sh: -2, fr: 1, sr: 1, fh: -1 } }
     ] }
   ];
 
@@ -220,7 +233,9 @@
       ['Rimbalza dopo buche e radici', 'fork', 'reb', -1, 2],
       ['Si “impacca” nelle buche in serie', 'fork', 'reb', 1, 2],
       ['Va a fondo corsa sui salti', 'fork', 'comp', -1, 3],
-      ['L’anteriore allarga in curva (sottosterzo)', 'fork', 'comp', 1, 1]
+      ['L’anteriore allarga in curva (sottosterzo)', 'fork', 'comp', 1, 1],
+      ['Gira male negli stretti, sterzo lento', 'fork', 'height', 1, 3],
+      ['Instabile in velocità, lo sterzo sbacchetta', 'fork', 'height', -1, 3]
     ],
     rear: [
       ['Scalcia su gradini e radici', 'shock', 'reb', -1, 2],
@@ -234,5 +249,5 @@
     ]
   };
 
-  window.PS_DATA = { ADJ, FORKS, SHOCKS, SHOCK_ADJ, BRANDS, YEARS, TIRES, WEAR, INNER, LEVELS, TERRAIN, SYMPTOMS, KG_RANGE: [75, 85], bikeInfo, COMPOUNDS, compoundOf };
+  window.PS_DATA = { ADJ, FORKS, SHOCKS, SHOCK_ADJ, BRANDS, YEARS, TIRES, WEAR, INNER, LEVELS, TERRAIN, SYMPTOMS, KG_RANGE: [75, 85], bikeInfo, COMPOUNDS, compoundOf, FH_NOTE, DB_DATE: 'dicembre 2026', APP_VERSION: '1.4' };
 })();
