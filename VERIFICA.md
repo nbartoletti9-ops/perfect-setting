@@ -44,3 +44,15 @@ Le prove delle riviste riportano setting dei tester, non quelli di serie, quindi
 Gli scarti per livello, ritmo del tracciato, usura gomme e mousse e la pressione delle gomme per terreno sono regole pratiche
 coerenti con le tabelle dei costruttori, ma **non sono numeri presi da un manuale**. Il motore limita ogni scarto a ±6 click dal valore di serie.
 Pressione di serie indicata dai costruttori: KTM 300 EXC 1,0/1,0 bar; Sherco SEF 0,9/0,9 bar.
+
+## Aggiornamento v1.2 – modelli 2027 e mescole
+
+- **KTM EXC/EXC-F 2026-2027**: stessa forcella WP XACT a cartuccia chiusa e stesso mono XPLOR PDS della generazione 2024. KTM indica come novità 2027 solo le grafiche. L'app usa i valori del manuale 2025 con l'etichetta "Da confermare".
+- **KTM 450/250 SX-F 2026-2027**: ancora la forcella XACT ad aria, quindi stessi valori del 2025 con l'etichetta "Da confermare".
+- **KTM 450 SX-F Factory Edition 2027**: torna la forcella WP XACT **a molla** con cartuccia chiusa. Click non verificati.
+- **Husqvarna 2027**: sospensioni WP XACT confermate. Click non verificati.
+- **Beta 2027**: X-Pro e Race hanno una forcella nuova, quindi i valori del 2025 non vengono riusati: risultano "Non verificato".
+- **Mescole** (Extra soft / Soft / Medium / Hard): la mescola viene dedotta dal nome della gomma e si può cambiare a mano.
+  - Con mescola Hard la compressione di quella ruota si apre di 1 click.
+  - L'app avvisa quando la mescola non è adatta al terreno.
+  - È una **regola pratica**, non un valore preso da un manuale.
