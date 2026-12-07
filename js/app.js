@@ -1,0 +1,459 @@
+/* Perfect Setting – interfaccia (JavaScript puro, nessuna dipendenza). */
+(function () {
+  'use strict';
+  const D = window.PS_DATA;
+  const E = window.PS_ENGINE;
+  const app = document.getElementById('app');
+
+  // ---- Memoria locale (solo sul telefono) -------------------------------------
+  const load = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } };
+  const store = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* memoria piena o non disponibile */ } };
+
+  function defaultDraft() {
+    const i = D.bikeInfo('KTM', '300 EXC', 2025);
+    return {
+      brand: 'KTM', model: i.model.name, year: 2025, fork: i.fork, shock: i.shock,
+      tires: { same: false, front: { model: D.TIRES[0], wear: 0 }, rear: { model: D.TIRES[3], wear: 0 } },
+      inner: 0, mousseWear: 1, kg: 80, level: 1, place: null, ground: null, pace: null
+    };
+  }
+  let draft = Object.assign(defaultDraft(), load('ps.draft', {}));
+  const FK = (id) => D.FORKS[id] || D.FORKS['custom-fork'];
+  const SH = (id) => D.SHOCKS[id] || D.SHOCKS['custom-shock'];
+  if (!D.BRANDS[draft.brand]) draft = defaultDraft();
+  if (!FK(draft.fork) || !SH(draft.shock)) { const i = D.bikeInfo(draft.brand, draft.model, draft.year); draft.model = i.model.name; draft.fork = i.fork; draft.shock = i.shock; }
+  let saved = load('ps.saved', []);
+  let overrides = load('ps.overrides', {});
+  const saveDraft = () => store('ps.draft', draft);
+  const saveAll = () => store('ps.saved', saved);
+
+  const S = { screen: 'home', tStep: 0, result: null, viewId: null, editing: false, sens: { end: 0, sym: 0, amt: 0, target: null, last: null }, sheet: null, query: '' };
+
+  // ---- Utilità ----------------------------------------------------------------
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const num = (v) => String(v).replace('.', ',');
+  const today = () => new Date().toLocaleDateString('it-IT');
+  const optName = (key, id) => { const s = D.TERRAIN.find((x) => x.key === key); const o = s && s.opts.find((x) => x.id === id); return o ? o.name : ''; };
+  const optD = (key, id) => { const s = D.TERRAIN.find((x) => x.key === key); const o = s && s.opts.find((x) => x.id === id); return o ? o.d : ''; };
+  const bikeName = (d) => d.brand + ' ' + d.model;
+  const brandColor = (b) => (D.BRANDS[b] || D.BRANDS.KTM).color;
+  const curSaved = () => saved.find((s) => s.id === S.viewId);
+
+  function setAccent(brand) {
+    const c = brandColor(brand);
+    document.documentElement.style.setProperty('--accent', c);
+    const m = document.querySelector('meta[name=theme-color]');
+    if (m) m.setAttribute('content', '#14161A');
+  }
+
+  // ---- Icone (SVG a tratto) -----------------------------------------------------
+  const ic = (d, w) => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="' + (w || 2) + '" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + d + '"/></svg>';
+  const I = {
+    back: ic('M15 5l-7 7 7 7', 2.4),
+    bookmark: ic('M6 3h12v18l-6-4-6 4z'),
+    plus: ic('M12 7v10M7 12h10M12 2a10 10 0 1 0 0 20 10 10 0 1 0 0-20'),
+    sliders: ic('M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6'),
+    search: ic('M11 4a7 7 0 1 0 0 14 7 7 0 1 0 0-14M20 20l-4-4', 2.2),
+    bike: '<svg viewBox="0 0 32 32" width="30" height="30" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="7" cy="22" r="5"/><circle cx="25" cy="22" r="5"/><path d="M7 22l6-9h7l5 9M13 13l-2-4h-3M20 13l2-5h3"/></svg>',
+    fork: '<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M8 2v14M16 2v14M6 16h4M14 16h4M8 19v3M16 19v3"/></svg>',
+    shock: '<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 2v4M8 6h8v4H8zM9 10l6 2-6 2 6 2-6 2M10 20h4v2h-4z"/></svg>'
+  };
+  const terrSvg = (d) => '<svg viewBox="0 0 48 48" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + d + '"/></svg>';
+  const tread = (h) => '<svg width="30" height="16" viewBox="0 0 30 16" aria-hidden="true">' + [1, 12, 23].map((x) => '<rect x="' + x + '" y="' + (15 - h) + '" width="6" height="' + h + '" rx="1" fill="currentColor"/>').join('') + '</svg>';
+
+  const header = (title, kicker, backTo) =>
+    '<div class="top"><button class="icon-btn" data-a="back" aria-label="Indietro">' + I.back + '</button>' +
+    '<div class="titles">' + (kicker ? '<div class="kicker">' + esc(kicker) + '</div>' : '') + '<h1>' + esc(title) + '</h1></div></div>';
+  const progress = (n) => '<div class="progress" aria-label="Passo ' + n + ' di 4">' + [1, 2, 3, 4].map((i) => '<i class="' + (i <= n ? 'on' : '') + '"></i>').join('') + '</div>';
+
+  // ---- Schermate ------------------------------------------------------------------
+  const V = {};
+
+  V.home = () => {
+    setAccent(draft.brand);
+    const last = saved[0];
+    return '<div class="screen">' +
+      '<div class="row"><div class="logo fill">PERFECT<span> SETTING</span></div>' +
+      '<button class="icon-btn" data-a="go" data-v="salvati" aria-label="I miei setting">' + I.bookmark + '</button></div>' +
+      '<button class="card row" data-a="go" data-v="moto" style="text-align:left;flex-direction:row">' +
+        '<span class="bike-ico">' + I.bike + '</span><span class="fill"><span class="kicker">La mia moto</span><br>' +
+        '<b style="font-size:17px">' + esc(bikeName(draft)) + ' · ' + draft.year + '</b><br>' +
+        '<span class="small">' + esc(FK(draft.fork).name) + ' · ' + esc(SH(draft.shock).name) + '</span></span></button>' +
+      '<button class="tile main" data-a="new">' + I.plus + '<span><span class="t">Nuovo setting</span><span class="d" style="display:block">Moto, gomme, peso, terreno → click consigliati</span></span></button>' +
+      '<button class="tile outline" data-a="go" data-v="sensazioni"><span style="color:var(--accent)">' + I.sliders + '</span><span><span class="t">Cosa senti?</span><span class="d" style="display:block">Descrivi il comportamento, ti dico quanti click</span></span></button>' +
+      '<button class="tile" data-a="go" data-v="salvati">' + I.bookmark + '<span><span class="t">I miei setting</span><span class="d" style="display:block">' +
+        (saved.length ? saved.length + (saved.length === 1 ? ' salvato' : ' salvati') + ' · ultimo: “' + esc(last.name) + '”' : 'Nessun setting salvato') + '</span></span></button>' +
+      '<div class="grow"></div><div class="small" style="text-align:center">Valori indicativi: parti sempre dal setting di serie e verifica il SAG.</div>' +
+    '</div>';
+  };
+
+  V.moto = () => {
+    setAccent(draft.brand);
+    const B = D.BRANDS[draft.brand];
+    const st = E.stockFor(draft, overrides);
+    return '<div class="screen">' + header('Moto e sospensioni', 'Passo 1 di 4') + progress(1) +
+      '<div class="label">Marca</div><div class="grid3">' +
+        Object.keys(D.BRANDS).map((b) => '<button class="opt' + (b === draft.brand ? ' on' : '') + '" data-a="brand" data-v="' + b + '">' + b + '</button>').join('') +
+      '</div>' +
+      '<label class="label" for="modello">Modello e anno</label><div class="row">' +
+        '<select id="modello" class="field fill" data-f="model">' + B.models.map((m) => '<option' + (m.name === draft.model ? ' selected' : '') + '>' + esc(m.name) + '</option>').join('') + '</select>' +
+        '<select class="field" style="width:112px" aria-label="Anno" data-f="year">' + D.YEARS.map((y) => '<option' + (y === draft.year ? ' selected' : '') + '>' + y + '</option>').join('') + '</select></div>' +
+      '<div class="card"><div class="row"><div class="label fill">Sospensioni</div>' + statusBadge(st.status) + '</div>' +
+        '<div class="row">' + I.fork + '<div class="fill"><div class="small">Forcella</div><b>' + esc(FK(draft.fork).name) + '</b></div><button class="btn" data-a="sheet" data-v="fork">Cambia</button></div>' +
+        '<div class="row">' + I.shock + '<div class="fill"><div class="small">Mono</div><b>' + esc(SH(draft.shock).name) + '</b></div><button class="btn" data-a="sheet" data-v="shock">Cambia</button></div>' +
+        '<button class="btn" data-a="sheet" data-v="stock">Valori di serie (click dal libretto)</button>' +
+        '<div class="hint">' + statusText(st) + '</div></div>' +
+      '<div class="grow"></div><button class="cta" data-a="go" data-v="gomme">Avanti · Pneumatici</button></div>';
+  };
+
+  V.gomme = () => {
+    setAccent(draft.brand);
+    const t = draft.tires;
+    const block = (label, end) => {
+      const tt = t[end];
+      return '<div class="card" style="gap:10px;padding:12px 14px"><div class="row">' +
+        '<div style="font-family:var(--display);font-weight:800;font-size:18px;color:var(--accent);width:76px">' + label + '</div>' +
+        '<select class="field sm fill" aria-label="Modello pneumatico ' + label + '" data-f="tire" data-end="' + end + '">' + D.TIRES.map((n) => '<option' + (n === tt.model ? ' selected' : '') + '>' + esc(n) + '</option>').join('') + '</select></div>' +
+        '<div class="grid4">' + D.WEAR.map((w, i) => '<button class="opt sm' + (tt.wear === i ? ' on' : '') + '" data-a="wear" data-end="' + end + '" data-v="' + i + '">' + tread([14, 10, 6, 3][i]) + '<span>' + w + '</span></button>').join('') + '</div></div>';
+    };
+    return '<div class="screen" style="gap:12px">' + header('Pneumatici', 'Passo 2 di 4') + progress(2) +
+      '<button class="toggle" data-a="same" aria-pressed="' + t.same + '"><span>Stessa gomma anteriore e posteriore</span><span class="switch' + (t.same ? ' on' : '') + '"><b></b></span></button>' +
+      (t.same ? block('ANT + POST', 'front') : block('ANTERIORE', 'front') + block('POSTERIORE', 'rear')) +
+      '<div class="label" style="margin-top:4px">Dentro la gomma</div><div class="grid3">' +
+        D.INNER.map((n, i) => '<button class="opt' + (draft.inner === i ? ' on' : '') + '" data-a="inner" data-v="' + i + '">' + n + '</button>').join('') + '</div>' +
+      (draft.inner === 0 ? '<div class="stack" style="gap:6px"><div class="small">Stato mousse</div><div class="grid4">' +
+        D.WEAR.map((n, i) => '<button class="opt sm' + (draft.mousseWear === i ? ' on' : '') + '" style="min-height:44px;font-size:12px" data-a="mw" data-v="' + i + '">' + n + '</button>').join('') + '</div></div>' : '') +
+      '<div class="grow"></div><button class="cta" data-a="go" data-v="pilota">Avanti · Pilota</button></div>';
+  };
+
+  V.pilota = () => {
+    setAccent(draft.brand);
+    return '<div class="screen">' + header('Pilota', 'Passo 3 di 4') + progress(3) +
+      '<div class="card" style="align-items:center;padding:20px 16px;gap:14px;border-radius:20px"><div class="label">Peso pilota equipaggiato</div>' +
+        '<div class="weight"><button class="round" data-a="kg" data-v="-1" aria-label="Meno 1 kg">−</button>' +
+        '<div><div class="kg">' + draft.kg + '</div><div style="text-align:center;font-weight:600;color:var(--muted)">kg</div></div>' +
+        '<button class="round" data-a="kg" data-v="1" aria-label="Più 1 kg">+</button></div>' +
+        '<div class="hint" style="text-align:center">Con casco, stivali, protezioni e zaino: in media +8/10 kg sul peso corporeo.</div></div>' +
+      '<div class="label">Livello</div><div class="stack">' +
+        D.LEVELS.map((l, i) => '<button class="opt wide' + (draft.level === i ? ' on' : '') + '" data-a="level" data-v="' + i + '"><span class="t">' + l[0] + '</span><span class="d">' + l[1] + '</span></button>').join('') + '</div>' +
+      '<div class="grow"></div><button class="cta" data-a="toTerrain">Avanti · Terreno</button></div>';
+  };
+
+  V.terreno = () => {
+    setAccent(draft.brand);
+    const steps = D.TERRAIN;
+    const done = S.tStep >= 3;
+    const crumbs = '<div class="crumbs">' + steps.map((s, i) => {
+      const v = draft[s.key];
+      const cls = i === S.tStep ? ' on' : v ? ' done' : '';
+      return '<button class="crumb' + cls + '" data-a="tstep" data-v="' + i + '">' + esc(v ? optName(s.key, v) : (i + 1) + ' · ' + s.label) + '</button>';
+    }).join('') + '</div>';
+    let body;
+    if (!done) {
+      const s = steps[S.tStep];
+      body = '<div class="q">' + s.q + '</div><div class="grid2">' + s.opts.map((o) =>
+        '<button class="ttile' + (draft[s.key] === o.id ? ' on' : '') + '" data-a="tpick" data-v="' + o.id + '">' + terrSvg(o.d) + '<span>' + o.name + '</span></button>').join('') + '</div>';
+    } else {
+      body = '<div class="q">Il tuo percorso</div><div class="stack" style="gap:10px">' + steps.map((s, i) =>
+        '<button class="card row sum" style="flex-direction:row;text-align:left" data-a="tstep" data-v="' + i + '">' + terrSvg(optD(s.key, draft[s.key])) +
+        '<span class="fill"><span class="kicker">' + s.label + '</span><br><b style="font-size:17px">' + esc(optName(s.key, draft[s.key])) + '</b></span><span class="small">Cambia</span></button>').join('') + '</div>' +
+        '<div class="grow"></div><button class="cta" data-a="calc">Calcola il setting</button>';
+    }
+    return '<div class="screen">' + header('Terreno', 'Passo 4 di 4') + progress(4) + crumbs + body + '</div>';
+  };
+
+  function statusBadge(status) {
+    if (status === 'ok') return '<span class="badge soft">Verificato sul manuale</span>';
+    if (status === 'partial') return '<span class="badge hard">Da confermare</span>';
+    if (status === 'user') return '<span class="badge soft">Valori tuoi</span>';
+    return '<span class="badge hard">Non verificato</span>';
+  }
+  function statusText(st) {
+    if (st.status === 'ok') return 'Click di serie da: ' + st.src + '.';
+    if (st.status === 'partial') return 'Click del modello gemello (' + st.src + '): confrontali con il tuo libretto.';
+    if (st.status === 'user') return 'Stai usando i click di serie che hai inserito tu.';
+    return 'Per questa moto/anno non ho trovato i click di serie su un manuale: tocca “Valori di serie” e copiali dal libretto, il calcolo parte da lì.';
+  }
+
+  function badge(key, delta) {
+    if (Math.abs(delta) < 0.001) return '<span class="badge">=</span>';
+    const sign = delta > 0 ? '+' : '−';
+    const txt = sign + num(Math.abs(Number(delta.toFixed(2))));
+    if (key === 'sag') return '<span class="badge">' + txt + '</span>';
+    const soft = key === 'air' ? delta < 0 : delta > 0;
+    return '<span class="badge ' + (soft ? 'soft' : 'hard') + '">' + txt + '</span>';
+  }
+
+  function resultData() {
+    const s = curSaved();
+    if (s) return { d: s.draft, values: s.values, stock: s.stock, why: s.why, notes: s.notes, pressure: s.pressure, saved: s };
+    if (!S.result) return null;
+    return { d: draft, values: S.result.values, stock: S.result.stock, why: S.result.why, notes: S.result.notes, pressure: S.result.pressure, saved: null };
+  }
+
+  V.risultato = () => {
+    const r = resultData();
+    if (!r) { S.screen = 'home'; return V.home(); }
+    setAccent(r.d.brand);
+    const rows = (end, keys) => keys.map((k) => {
+      const meta = D.ADJ[k];
+      const v = r.values[end][k];
+      const st = r.stock[end][k];
+      const unit = meta.unit;
+      return '<div class="vrow"><div class="n">' + meta.label + '</div>' + (S.editing ? '' : badge(k, v - st)) +
+        (S.editing ? '<button class="step" data-a="tw" data-end="' + end + '" data-k="' + k + '" data-v="-1" aria-label="Diminuisci ' + meta.label + '">−</button>' : '') +
+        '<div class="v">' + num(v) + '<small> ' + unit + '</small></div>' +
+        (S.editing ? '<button class="step" data-a="tw" data-end="' + end + '" data-k="' + k + '" data-v="1" aria-label="Aumenta ' + meta.label + '">+</button>' : '') + '</div>';
+    }).join('');
+    const forkAdj = FK(r.d.fork).adj;
+    const p = r.pressure;
+    const press = p.mousse
+      ? '<div class="row"><div class="mini"><div class="small">Mousse (' + esc(D.WEAR[r.d.mousseWear].toLowerCase()) + ')</div><div class="t">Nessuna pressione</div><div class="small">Sensazione ' + esc(p.feel) + '</div></div></div>'
+      : '<div class="row"><div class="mini"><div class="small">Pressione ant.</div><div class="big">' + num(p.front) + ' <small style="font-size:14px">bar</small></div></div>' +
+        '<div class="mini"><div class="small">Pressione post.</div><div class="big">' + num(p.rear) + ' <small style="font-size:14px">bar</small></div></div></div>';
+    const kicker = bikeName(r.d) + ' · ' + r.d.kg + ' kg · ' + [optName('place', r.d.place), optName('ground', r.d.ground), optName('pace', r.d.pace)].join(' · ');
+    const hist = r.saved && r.saved.history && r.saved.history.length
+      ? '<details class="card"><summary>Storico correzioni <span class="small">' + r.saved.history.length + '</span></summary><ul class="plain">' +
+        r.saved.history.slice().reverse().map((h) => '<li>' + esc(h.date) + ' – ' + esc(h.text) + '</li>').join('') + '</ul></details>' : '';
+    const saveBox = r.saved
+      ? '<div class="grid2"><button class="cta sec" style="font-size:20px" data-a="corr">Correggi</button><button class="cta sec" style="font-size:20px" data-a="sheet" data-v="del">Elimina</button></div>'
+      : '<div class="stack"><label class="label" for="nome">Nome del setting</label><div class="row">' +
+        '<input id="nome" class="field fill" maxlength="40" value="' + esc(suggestName(r.d)) + '">' +
+        '<button class="cta" style="min-height:56px;font-size:22px;padding:0 18px" data-a="save">Salva</button></div></div>';
+    return '<div class="screen" style="gap:12px">' + header(r.saved ? r.saved.name : 'Il tuo setting', kicker) +
+      '<div class="card" style="gap:6px"><div class="row"><div class="group-title fill">FORCELLA</div><div class="small">' + esc(FK(r.d.fork).name) + '</div></div>' + rows('fork', forkAdj) + '</div>' +
+      '<div class="card" style="gap:6px"><div class="row"><div class="group-title fill">MONO</div><div class="small">' + esc(SH(r.d.shock).name) + '</div></div>' + rows('shock', E.shockAdj(r.d.shock).filter((k) => r.values.shock[k] !== undefined)) + '</div>' +
+      press +
+      '<div class="small">Click contati da tutto chiuso (senso orario). Badge = scarto dal setting di serie: <b style="color:var(--soft)">verde più aperto/morbido</b>, <b style="color:var(--hard)">arancio più chiuso/duro</b>.</div>' +
+      '<button class="btn" data-a="edit">' + (S.editing ? 'Fine ritocchi' : 'Ritocca a mano') + '</button>' +
+      r.notes.map((n) => '<div class="note">' + esc(n) + '</div>').join('') +
+      (r.why.length ? '<details class="card"><summary>Perché questi valori <span class="small">▾</span></summary><ul class="plain">' + r.why.map((w) => '<li>' + esc(w) + '</li>').join('') + '</ul></details>' : '') +
+      hist + saveBox + '</div>';
+  };
+
+  function suggestName(d) {
+    const mese = new Date().toLocaleDateString('it-IT', { month: 'long' });
+    return [optName('place', d.place), optName('ground', d.ground), mese].filter(Boolean).join(' ').replace(/ \/ /g, ' ');
+  }
+
+  function sensTargets() {
+    const list = saved.map((s) => ({ id: s.id, name: s.name, brand: s.draft.brand, values: s.values }));
+    if (S.result && !S.viewId) list.unshift({ id: 'current', name: 'Setting appena calcolato (non salvato)', brand: draft.brand, values: S.result.values });
+    return list;
+  }
+
+  V.sensazioni = () => {
+    const targets = sensTargets();
+    if (!targets.length) {
+      setAccent(draft.brand);
+      return '<div class="screen">' + header('Cosa senti?') + '<div class="empty">Per correggere un setting devi prima crearlo.<br>Imposta moto, gomme, peso e terreno: poi qui potrai dire cosa senti in sella.</div>' +
+        '<button class="cta" data-a="new">Crea un setting</button></div>';
+    }
+    if (!targets.find((t) => t.id === S.sens.target)) S.sens.target = targets[0].id;
+    const tg = targets.find((t) => t.id === S.sens.target);
+    setAccent(tg.brand);
+    const list = D.SYMPTOMS[S.sens.end ? 'rear' : 'front'];
+    const sym = list[Math.min(S.sens.sym, list.length - 1)];
+    const pv = E.correct(tg.values, sym, S.sens.amt).change;
+    const meta = D.ADJ[pv.key];
+    let dialN, dialU, verb, from;
+    if (pv.key === 'hsc') { dialN = pv.n + '/4'; dialU = 'giro'; verb = (pv.dir > 0 ? 'APRI ' : 'CHIUDI ') + (pv.n === 1 ? '¼' : '½') + ' DI GIRO'; from = 'da ' + num(pv.from) + ' a ' + num(pv.to) + ' giri da tutto chiuso'; }
+    else if (pv.key === 'sag') { dialN = pv.n; dialU = 'mm'; verb = (pv.dir > 0 ? 'AUMENTA' : 'RIDUCI') + ' SAG DI ' + pv.n + ' MM'; from = 'da ' + pv.from + ' a ' + pv.to + ' mm: ' + (pv.dir > 0 ? 'togli' : 'aggiungi') + ' precarico molla'; }
+    else { dialN = pv.n; dialU = 'click'; verb = (pv.dir > 0 ? 'APRI ' : 'CHIUDI ') + pv.n + ' CLICK'; from = 'da ' + pv.from + ' a ' + pv.to + ' click da tutto chiuso'; }
+    if (pv.atLimit) from = 'Il registro è già a fine corsa: serve una revisione o una molla diversa.';
+    const where = (pv.end === 'fork' ? 'Forcella · ' : 'Mono · ') + meta.label;
+    return '<div class="screen" style="gap:12px">' + header('Cosa senti?') +
+      '<select class="field sm" aria-label="Setting da correggere" data-f="target">' + targets.map((t) => '<option value="' + esc(t.id) + '"' + (t.id === S.sens.target ? ' selected' : '') + '>' + esc(t.name) + '</option>').join('') + '</select>' +
+      '<div class="grid2">' + ['Anteriore', 'Posteriore'].map((n, i) => '<button class="opt' + (S.sens.end === i ? ' on' : '') + '" style="min-height:56px;font-family:var(--display);font-weight:800;font-size:22px" data-a="send" data-v="' + i + '">' + n + '</button>').join('') + '</div>' +
+      '<div class="stack" style="gap:6px">' + list.map((x, i) => '<button class="opt sym' + (S.sens.sym === i ? ' on' : '') + '" data-a="ssym" data-v="' + i + '">' + esc(x[0]) + '</button>').join('') + '</div>' +
+      '<div class="row"><div class="label" style="width:84px">Quanto?</div>' + ['Un po’', 'Tanto'].map((n, i) => '<button class="opt fill' + (S.sens.amt === i ? ' on' : '') + '" style="min-height:48px" data-a="samt" data-v="' + i + '">' + n + '</button>').join('') + '</div>' +
+      '<div class="fix"><div class="dial"><b>' + dialN + '</b><span>' + dialU + '</span></div><div class="fill"><div class="kicker">' + esc(where) + '</div><div class="verb">' + verb + '</div><div class="hint" style="color:#C9CED6">' + esc(from) + '</div></div></div>' +
+      (S.sens.last ? '<div class="small">Ultima modifica: ' + esc(S.sens.last) + '</div>' : '') +
+      '<button class="cta" data-a="apply"' + (pv.atLimit ? ' disabled' : '') + '>Applica e aggiorna</button></div>';
+  };
+
+  function savedCards() {
+    const q = S.query.trim().toLowerCase();
+    const items = saved.filter((s) => !q || (s.name + ' ' + bikeName(s.draft) + ' ' + s.tags.join(' ')).toLowerCase().includes(q));
+    if (!saved.length) return '<div class="empty">Non hai ancora salvato nessun setting.<br>Creane uno e dagli un nome: lo ritrovi qui.</div>';
+    if (!items.length) return '<div class="empty">Nessun setting trovato.</div>';
+    return items.map((s) => '<div class="card" style="gap:8px;padding:12px 16px">' +
+      '<div class="row" style="align-items:flex-start"><div class="fill"><b style="font-size:17px">' + esc(s.name) + '</b><div class="small">' + esc(bikeName(s.draft)) + ' · ' + s.draft.kg + ' kg</div></div><div class="small">' + esc(s.date) + '</div></div>' +
+      '<div class="tags">' + s.tags.map((t) => '<span class="tag">' + esc(t) + '</span>').join('') + '</div>' +
+      '<div class="grid2" style="gap:8px"><button class="btn" style="background:' + brandColor(s.draft.brand) + ';color:var(--on-accent)" data-a="open" data-v="' + s.id + '">Apri</button>' +
+      '<button class="btn" data-a="corrOf" data-v="' + s.id + '">Correggi</button></div></div>').join('');
+  }
+
+  V.salvati = () => {
+    setAccent(draft.brand);
+    return '<div class="screen">' + header('I miei setting') +
+      (saved.length ? '<label class="search"><span style="color:var(--muted);width:20px;display:flex">' + I.search + '</span><span class="sr">Cerca setting</span><input id="cerca" placeholder="Cerca per nome, pista, moto…" value="' + esc(S.query) + '"></label>' : '') +
+      '<div class="stack" id="list" style="gap:10px">' + savedCards() + '</div>' +
+      '<div class="grow"></div><button class="cta" data-a="new">Nuovo setting</button></div>';
+  };
+
+  // ---- Finestre dal basso ---------------------------------------------------------
+  function sheetHtml() {
+    const k = S.sheet;
+    if (!k) return '';
+    let inner = '';
+    if (k === 'fork' || k === 'shock') {
+      const src = k === 'fork' ? D.FORKS : D.SHOCKS;
+      inner = '<h2>' + (k === 'fork' ? 'Forcella' : 'Mono') + '</h2><div class="stack">' + Object.keys(src).map((id) =>
+        '<button class="opt wide' + (draft[k] === id ? ' on' : '') + '" style="min-height:52px" data-a="pickSusp" data-k="' + k + '" data-v="' + id + '"><span class="t" style="font-size:16px">' + esc(src[id].name) + '</span></button>').join('') + '</div>';
+    } else if (k === 'stock') {
+      const st = E.stockFor(draft, overrides);
+      const r = (end, key) => { const m = D.ADJ[key]; return '<div class="vrow"><div class="n">' + (end === 'fork' ? 'Forc. ' : 'Mono ') + (key === 'sag' ? m.label : m.label.toLowerCase()) + '</div>' +
+        '<button class="step" data-a="stk" data-end="' + end + '" data-k="' + key + '" data-v="-1" aria-label="Diminuisci">−</button><div class="v">' + num(st[end][key]) + '<small> ' + m.unit + '</small></div>' +
+        '<button class="step" data-a="stk" data-end="' + end + '" data-k="' + key + '" data-v="1" aria-label="Aumenta">+</button></div>'; };
+      inner = '<h2>Valori di serie</h2><div class="hint">' + esc(bikeName(draft)) + ' ' + draft.year + ' – copia i valori dal libretto d’uso. Click contati da tutto chiuso.</div>' +
+        '<div class="small">' + esc(statusText(st)) + '</div>' +
+        '<div class="card" style="gap:4px">' + FK(draft.fork).adj.map((a) => r('fork', a)).join('') + E.shockAdj(draft.shock).map((a) => r('shock', a)).join('') + '</div>' +
+        '<button class="btn" data-a="stkReset">Ripristina valori precaricati</button>';
+    } else if (k === 'del') {
+      inner = '<h2>Eliminare il setting?</h2><div class="hint">“' + esc(curSaved() ? curSaved().name : '') + '” verrà cancellato da questo telefono.</div>' +
+        '<button class="btn danger" style="min-height:52px" data-a="delete">Elimina definitivamente</button>';
+    }
+    return '<div class="sheet-bg" data-a="closeSheet"><div class="sheet" role="dialog" aria-modal="true">' + inner + '<button class="cta sec" style="font-size:20px;min-height:56px" data-a="closeSheet">Chiudi</button></div></div>';
+  }
+
+  // ---- Disegno e navigazione ------------------------------------------------------------
+  function render() {
+    app.innerHTML = (V[S.screen] || V.home)() + sheetHtml();
+  }
+  function go(screen) {
+    S.screen = screen; S.sheet = null;
+    try { history.pushState({ s: screen }, ''); } catch (e) { /* anteprima */ }
+    render(); window.scrollTo(0, 0);
+  }
+  window.addEventListener('popstate', (e) => {
+    if (S.sheet) { S.sheet = null; }
+    S.screen = (e.state && e.state.s) || 'home';
+    render(); window.scrollTo(0, 0);
+  });
+
+  let toastT;
+  function toast(msg) {
+    let el = document.querySelector('.toast');
+    if (!el) { el = document.createElement('div'); el.className = 'toast'; el.setAttribute('role', 'status'); document.body.appendChild(el); }
+    el.textContent = msg; clearTimeout(toastT);
+    toastT = setTimeout(() => el.remove(), 2600);
+  }
+
+  function setModel(name) {
+    const info = D.bikeInfo(draft.brand, name, draft.year);
+    draft.model = info.model.name; draft.fork = info.fork; draft.shock = info.shock;
+  }
+  function editOverride(fn) {
+    const key = E.stockKey(draft);
+    const cur = E.stockFor(draft, overrides);
+    const o = overrides[key] || { fork: Object.assign({}, cur.fork), shock: Object.assign({}, cur.shock) };
+    fn(o); overrides[key] = o; store('ps.overrides', overrides);
+  }
+  const bump = (v, k, dir) => { const m = D.ADJ[k]; const n = Math.min(m.max, Math.max(m.min, v + dir * m.step)); return m.step < 1 ? Number(n.toFixed(2)) : n; };
+
+  // ---- Azioni ----------------------------------------------------------------------------
+  const A = {
+    back: () => { if (history.state && history.state.s && history.length > 1 && S.screen !== 'home') history.back(); else go('home'); },
+    go: (el) => go(el.dataset.v),
+    new: () => { S.viewId = null; S.editing = false; go('moto'); },
+    brand: (el) => { draft.brand = el.dataset.v; try { localStorage.setItem('ps.brand', draft.brand); } catch (e) {} setModel(null); saveDraft(); render(); },
+    sheet: (el) => { S.sheet = el.dataset.v; render(); },
+    closeSheet: (el, ev) => { if (ev.target !== el) return; S.sheet = null; render(); },
+    pickSusp: (el) => { draft[el.dataset.k] = el.dataset.v; saveDraft(); S.sheet = null; render(); },
+    stk: (el) => { const { end, k } = el.dataset; editOverride((o) => { o[end][k] = bump(o[end][k], k, Number(el.dataset.v)); }); render(); },
+    stkReset: () => { delete overrides[E.stockKey(draft)]; store('ps.overrides', overrides); render(); },
+    same: () => { draft.tires.same = !draft.tires.same; saveDraft(); render(); },
+    wear: (el) => { draft.tires[el.dataset.end].wear = Number(el.dataset.v); if (draft.tires.same) draft.tires.rear.wear = Number(el.dataset.v); saveDraft(); render(); },
+    inner: (el) => { draft.inner = Number(el.dataset.v); saveDraft(); render(); },
+    mw: (el) => { draft.mousseWear = Number(el.dataset.v); saveDraft(); render(); },
+    kg: (el) => { draft.kg = Math.min(150, Math.max(40, draft.kg + Number(el.dataset.v))); saveDraft(); render(); },
+    level: (el) => { draft.level = Number(el.dataset.v); saveDraft(); render(); },
+    toTerrain: () => { const i = D.TERRAIN.findIndex((s) => !draft[s.key]); S.tStep = i < 0 ? 3 : i; go('terreno'); },
+    tstep: (el) => { const i = Number(el.dataset.v); const first = D.TERRAIN.findIndex((s) => !draft[s.key]); if (first < 0 || i <= first) { S.tStep = i; render(); } },
+    tpick: (el) => {
+      draft[D.TERRAIN[S.tStep].key] = el.dataset.v; saveDraft();
+      const next = D.TERRAIN.findIndex((s, i) => i > S.tStep && !draft[s.key]);
+      S.tStep = next < 0 ? 3 : next; render(); window.scrollTo(0, 0);
+    },
+    calc: () => {
+      if (draft.tires.same) draft.tires.rear = Object.assign({}, draft.tires.front);
+      S.result = E.compute(draft, overrides); S.viewId = null; S.editing = false; go('risultato');
+    },
+    edit: () => { S.editing = !S.editing; render(); },
+    tw: (el) => {
+      const { end, k } = el.dataset; const dir = Number(el.dataset.v);
+      const s = curSaved();
+      const vals = s ? s.values : S.result.values;
+      const from = vals[end][k];
+      vals[end][k] = bump(from, k, dir);
+      if (s && vals[end][k] !== from) { s.history.push({ date: today(), text: 'Ritocco a mano: ' + (end === 'fork' ? 'forcella ' : 'mono ') + D.ADJ[k].label.toLowerCase() + ' ' + num(from) + ' → ' + num(vals[end][k]) }); saveAll(); }
+      render();
+    },
+    save: () => {
+      const input = document.getElementById('nome');
+      const name = (input && input.value.trim()) || suggestName(draft);
+      const d = JSON.parse(JSON.stringify(draft));
+      const s = {
+        id: 's' + Date.now().toString(36), name, date: today(), draft: d,
+        values: JSON.parse(JSON.stringify(S.result.values)), stock: S.result.stock,
+        why: S.result.why, notes: S.result.notes, pressure: S.result.pressure, history: [],
+        tags: [optName('place', d.place), optName('ground', d.ground), optName('pace', d.pace), D.INNER[d.inner]].filter(Boolean)
+      };
+      saved.unshift(s); saveAll();
+      S.viewId = s.id; S.editing = false; S.result = null;
+      render(); toast('Setting “' + name + '” salvato');
+    },
+    open: (el) => { S.viewId = el.dataset.v; S.editing = false; go('risultato'); },
+    corr: () => { S.sens.target = S.viewId; S.sens.last = null; go('sensazioni'); },
+    corrOf: (el) => { S.sens.target = el.dataset.v; S.sens.last = null; go('sensazioni'); },
+    delete: () => { saved = saved.filter((s) => s.id !== S.viewId); saveAll(); S.viewId = null; S.sheet = null; toast('Setting eliminato'); go('salvati'); },
+    send: (el) => { S.sens.end = Number(el.dataset.v); S.sens.sym = 0; render(); },
+    ssym: (el) => { S.sens.sym = Number(el.dataset.v); render(); },
+    samt: (el) => { S.sens.amt = Number(el.dataset.v); render(); },
+    apply: () => {
+      const tg = sensTargets().find((t) => t.id === S.sens.target);
+      if (!tg) return;
+      const list = D.SYMPTOMS[S.sens.end ? 'rear' : 'front'];
+      const sym = list[S.sens.sym];
+      const res = E.correct(tg.values, sym, S.sens.amt);
+      const c = res.change;
+      const label = (c.end === 'fork' ? 'Forcella ' : 'Mono ') + D.ADJ[c.key].label.toLowerCase() + ': ' + num(c.from) + ' → ' + num(c.to);
+      if (tg.id === 'current') { S.result.values = res.values; }
+      else {
+        const s = saved.find((x) => x.id === tg.id);
+        s.values = res.values;
+        s.history.push({ date: today(), text: sym[0] + ' (' + (S.sens.amt ? 'tanto' : 'un po’') + ') → ' + label });
+        saveAll();
+      }
+      S.sens.last = label; render(); toast(label);
+    }
+  };
+
+  document.addEventListener('click', (ev) => {
+    const el = ev.target.closest('[data-a]');
+    if (!el || !app.contains(el)) return;
+    const fn = A[el.dataset.a];
+    if (fn) fn(el, ev);
+  });
+  document.addEventListener('change', (ev) => {
+    const el = ev.target;
+    const f = el.dataset && el.dataset.f;
+    if (!f) return;
+    if (f === 'model') { setModel(el.value); saveDraft(); render(); }
+    else if (f === 'year') { draft.year = Number(el.value); setModel(draft.model); saveDraft(); render(); }
+    else if (f === 'tire') { draft.tires[el.dataset.end].model = el.value; if (draft.tires.same) draft.tires.rear.model = el.value; saveDraft(); }
+    else if (f === 'target') { S.sens.target = el.value; S.sens.last = null; render(); }
+  });
+  document.addEventListener('input', (ev) => {
+    if (ev.target.id === 'cerca') { S.query = ev.target.value; const l = document.getElementById('list'); if (l) l.innerHTML = savedCards(); }
+  });
+
+  // ---- Avvio --------------------------------------------------------------------------
+  try { history.replaceState({ s: 'home' }, ''); } catch (e) { /* anteprima */ }
+  render();
+
+  if ('serviceWorker' in navigator && location.protocol === 'https:') {
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+  }
+})();

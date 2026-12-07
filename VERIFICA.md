@@ -1,0 +1,46 @@
+# Verifica dei dati – Perfect Setting v1.1 (7 dicembre 2026)
+
+Click contati **da tutto chiuso**. "Standard"/"factory" = valore di serie del costruttore.
+
+## Click di serie verificati su documenti dei costruttori
+
+| Moto | Anni | Forcella (comp / est) | Mono (basse / alte / est) | SAG in sella | Peso molle | Fonte |
+|---|---|---|---|---|---|---|
+| KTM 250/300 EXC, 350 EXC-F | 2024-25 | WP XACT 48 a molla: 15 / 17 | WP XPLOR PDS: 15 / 2 giri / 15 | 110 mm (statico 38) | 75-85 kg | Manuale d'uso KTM 2025 |
+| KTM 250 EXC-F, 450 EXC-F | 2024-25 | come sopra (*da confermare*) | come sopra | 110 mm | 75-85 kg | modello gemello |
+| KTM 450 SX-F | 2025 | WP XACT aria: 12 / 12, 10,4 bar | WP XACT: 15 / 1,5 giri / 15 | 105 mm (statico 35) | 75-85 kg | Manuale d'uso KTM 450 SX-F 2025 |
+| KTM 250 SX-F | 2025 | come 450 SX-F (*da confermare*) | come 450 SX-F | 105 mm | — | modello gemello |
+| Beta RR 250-480 (Standard) | 2023-24 | Sachs ZF 48: 10 / 10 | Sachs ZF 46: 21 / 19 click / 17 | 100-115 mm | — | Beta – Sachs ZF Set Up 2023-24 |
+| Beta RR 250-480 X-Pro | 2025 | Sachs ZF 48 SHC: 11 / 11 | Sachs ZF 46: 21 / 19 click / 17 | 95-110 mm | — | Beta – Sachs ZF settings list 2025 |
+| Beta RR 300 Race | 2025 | KYB 48: 14 / 14 | KYB: 13 / 1,5 giri / 13 | 95-110 mm | — | Beta – KYB settings list 2025 |
+| Beta RX 300 | 2025 | KYB 48: 12 / 11 | KYB: 14 / 1,5 giri / 14 | 95-110 mm | — | Beta – KYB settings list 2025 |
+| Beta RX 450 | 2025 | KYB 48: 10 / 14 | KYB: 12 / 1,5 giri / 12 | 95-110 mm | — | Beta – KYB settings list 2025 |
+| Sherco 250/300 SEF Factory | 2024 | KYB 48: 12 / 12 | KYB: 14 / 1,5 giri / 13 | 95-100 mm (statico 35-40) | 75-85 kg | Manuale d'uso Sherco 250-300 SEF 2024 |
+
+## Correzioni fatte rispetto alla v1.0
+
+- **KTM EXC dal 2024**: la forcella è **WP XACT a molla**, non XPLOR. I click erano sbagliati (12/12 invece di 15/17) e anche il SAG (105 invece di 110 mm).
+- **Husqvarna TE/FE dal 2024**: forcella WP XACT a molla con mono a leveraggio (schede ufficiali). I click **non sono verificati**.
+- **GasGas EC dal 2024**: forcella WP XPLOR con mono WP XACT a leveraggio (schede ufficiali). I click **non sono verificati**.
+- **Beta**: aggiunte le versioni X-Pro (ZF SHC), Race (KYB), RX 300 e RX 450. Il mono ZF ha la compressione alle alte velocità **a click**, non a giri.
+- **Peso di riferimento**: le molle KTM e Sherco sono tarate per **75-85 kg**. Dentro l'intervallo non si corregge niente. Fuori dall'intervallo:
+  - per piccole differenze si regola il precarico;
+  - oltre 10 kg servono molle diverse (manuale KTM).
+- **Fango**: compressione **ed estensione** più chiuse, SAG **ridotto** di 5 mm. Prima l'estensione veniva aperta (manuale Honda).
+- **Sabbia/dune**: compressione ed estensione più chiuse, SAG **aumentato** di 5 mm (manuale Honda).
+- **Sensazioni**:
+  - aggiunta "posteriore duro sulle piccole asperità": aprire le basse velocità (manuale Honda);
+  - aggiunta "posteriore che ondeggia": chiudere l'estensione (manuale Honda);
+  - "va a pacco sui salti" agisce sulle alte velocità (manuale Honda).
+
+## Non verificati (l'app lo mostra e chiede i valori del libretto)
+
+KTM con anni precedenti al 2024; KTM 125 SX; tutti i click Husqvarna e GasGas; Sherco SE 2T e 450 SEF; TM; Honda; Yamaha; Kawasaki; Fantic.
+Non ho trovato online, in forma consultabile, il manuale con la tabella dei valori standard di questi modelli.
+Le prove delle riviste riportano setting dei tester, non quelli di serie, quindi non le ho usate.
+
+## Regole che restano una stima
+
+Gli scarti per livello, ritmo del tracciato, usura gomme e mousse e la pressione delle gomme per terreno sono regole pratiche
+coerenti con le tabelle dei costruttori, ma **non sono numeri presi da un manuale**. Il motore limita ogni scarto a ±6 click dal valore di serie.
+Pressione di serie indicata dai costruttori: KTM 300 EXC 1,0/1,0 bar; Sherco SEF 0,9/0,9 bar.

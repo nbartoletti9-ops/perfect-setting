@@ -1,0 +1,205 @@
+/* Perfect Setting – database.
+ * I valori di serie dei modelli/anni in G sono presi dai documenti dei costruttori
+ * (fonte in SRC). Gli altri sono GENERICI e l'app li segnala come "non verificati":
+ * l'utente li corregge da Moto › "Valori di serie" con il libretto della moto.
+ *
+ * Convenzione click: si contano da TUTTO CHIUSO (senso orario) verso l'aperto.
+ * Numero più alto = più aperto = più morbido / più veloce.
+ */
+(function () {
+  'use strict';
+
+  // ---- Regolatori -----------------------------------------------------------
+  // step: incremento minimo; unit: etichetta; min/max: limiti fisici.
+  const ADJ = {
+    comp:  { label: 'Compressione',          unit: 'click', step: 1,    min: 0,   max: 30 },
+    reb:   { label: 'Estensione',            unit: 'click', step: 1,    min: 0,   max: 30 },
+    air:   { label: 'Pressione aria',        unit: 'bar',   step: 0.1,  min: 7,   max: 12 },
+    lsc:   { label: 'Comp. basse velocità',  unit: 'click', step: 1,    min: 0,   max: 30 },
+    hsc:   { label: 'Comp. alte velocità',   unit: 'giri',  step: 0.25, min: 0,   max: 3 },
+    hscc:  { label: 'Comp. alte velocità',   unit: 'click', step: 1,    min: 0,   max: 30 },
+    sag:   { label: 'SAG in sella',          unit: 'mm',    step: 1,    min: 90,  max: 120 }
+  };
+
+  // ---- Forcelle ---------------------------------------------------------------
+  // "stock" = valori generici usati SOLO quando il modello/anno non è verificato.
+  const FORKS = {
+    'wp-xact-48-cc': { name: 'WP XACT 48 a molla (closed cartridge)', adj: ['comp', 'reb'], stock: { comp: 15, reb: 17 } },
+    'wp-xplor-48':   { name: 'WP XPLOR 48 (open cartridge)', adj: ['comp', 'reb'],        stock: { comp: 15, reb: 15 } },
+    'wp-xact-48':    { name: 'WP XACT 48 ad aria',           adj: ['comp', 'reb', 'air'], stock: { comp: 12, reb: 12, air: 10.4 } },
+    'kyb-48':        { name: 'KYB 48 a molla',               adj: ['comp', 'reb'],        stock: { comp: 12, reb: 12 } },
+    'kyb-48-sss':    { name: 'KYB 48 SSS',                   adj: ['comp', 'reb'],        stock: { comp: 12, reb: 12 } },
+    'showa-49':      { name: 'Showa 49 a molla',             adj: ['comp', 'reb'],        stock: { comp: 10, reb: 10 } },
+    'zf-48':         { name: 'Sachs ZF 48',                  adj: ['comp', 'reb'],        stock: { comp: 10, reb: 10 } },
+    'zf-48-shc':     { name: 'Sachs ZF 48 SHC',              adj: ['comp', 'reb'],        stock: { comp: 11, reb: 11 } },
+    'marzocchi-48':  { name: 'Marzocchi 48',                 adj: ['comp', 'reb'],        stock: { comp: 12, reb: 12 } },
+    'ohlins-ttx':    { name: 'Öhlins TTX',                   adj: ['comp', 'reb'],        stock: { comp: 10, reb: 10 } },
+    'custom-fork':   { name: 'Altra / revisionata',          adj: ['comp', 'reb'],        stock: { comp: 12, reb: 12 } }
+  };
+
+  // ---- Mono -----------------------------------------------------------------
+  const SHOCK_ADJ = ['lsc', 'hsc', 'reb', 'sag'];
+  const SHOCKS = {
+    'wp-xplor-pds':  { name: 'WP XPLOR PDS',          stock: { lsc: 15, hsc: 2,    reb: 15, sag: 110 } },
+    'wp-xact-link':  { name: 'WP XACT (leveraggio)',  stock: { lsc: 15, hsc: 1.5,  reb: 15, sag: 105 } },
+    'kyb':           { name: 'KYB',                   stock: { lsc: 12, hsc: 1.5,  reb: 12, sag: 103 } },
+    'showa':         { name: 'Showa',                 stock: { lsc: 12, hsc: 1.75, reb: 10, sag: 104 } },
+    'zf':            { name: 'Sachs ZF 46',           adj: ['lsc', 'hscc', 'reb', 'sag'], stock: { lsc: 21, hscc: 19, reb: 17, sag: 105 } },
+    'tm':            { name: 'TM',                    stock: { lsc: 12, hsc: 1.5,  reb: 12, sag: 105 } },
+    'ohlins-ttx-s':  { name: 'Öhlins TTX',            stock: { lsc: 12, hsc: 2,    reb: 12, sag: 105 } },
+    'custom-shock':  { name: 'Altro / revisionato',   stock: { lsc: 12, hsc: 2,    reb: 12, sag: 105 } }
+  };
+
+  // ---- Valori di serie VERIFICATI sui documenti dei costruttori ----------------
+  // years: anni modello coperti; fork/shock: sospensioni montate in quegli anni;
+  // fv/sv: click di serie ("Standard"/"Factory"); kg: peso pilota per cui sono
+  // tarate le molle; partial: stessi valori del modello gemello, da confermare.
+  const SRC = {
+    ktmExc: 'Manuale d’uso KTM 2025 (250/300 EXC, 350 EXC-F) – valori "Standard"',
+    ktmSxf: 'Manuale d’uso KTM 450 SX-F 2025 – valori "Standard"',
+    betaZf2324: 'Beta – Sachs ZF Suspension Set Up 2023-24 (Standard Edition, factory)',
+    betaZf25: 'Beta – Sachs ZF settings list 2025 (RR X-Pro, factory)',
+    betaKyb25: 'Beta – KYB settings list 2025 (factory)',
+    shercoSef24: 'Manuale d’uso Sherco 250-300 SEF 2024 (KYB Factory) – valori "Standard"'
+  };
+  const G = {
+    ktmExc: { years: [2024, 2025], fork: 'wp-xact-48-cc', shock: 'wp-xplor-pds', fv: { comp: 15, reb: 17 }, sv: { lsc: 15, hsc: 2, reb: 15, sag: 110 }, kg: [75, 85], src: SRC.ktmExc },
+    ktmSxf: { years: [2025, 2025], fork: 'wp-xact-48', shock: 'wp-xact-link', fv: { comp: 12, reb: 12, air: 10.4 }, sv: { lsc: 15, hsc: 1.5, reb: 15, sag: 105 }, kg: [75, 85], src: SRC.ktmSxf },
+    betaZf2324: { years: [2023, 2024], fork: 'zf-48', shock: 'zf', fv: { comp: 10, reb: 10 }, sv: { lsc: 21, hscc: 19, reb: 17, sag: 107 }, src: SRC.betaZf2324 },
+    betaZf25: { years: [2025, 2025], fork: 'zf-48-shc', shock: 'zf', fv: { comp: 11, reb: 11 }, sv: { lsc: 21, hscc: 19, reb: 17, sag: 103 }, src: SRC.betaZf25 },
+    betaRace25: { years: [2025, 2025], fork: 'kyb-48', shock: 'kyb', fv: { comp: 14, reb: 14 }, sv: { lsc: 13, hsc: 1.5, reb: 13, sag: 103 }, src: SRC.betaKyb25 },
+    betaRx300: { years: [2025, 2025], fork: 'kyb-48', shock: 'kyb', fv: { comp: 12, reb: 11 }, sv: { lsc: 14, hsc: 1.5, reb: 14, sag: 103 }, src: SRC.betaKyb25 },
+    betaRx450: { years: [2025, 2025], fork: 'kyb-48', shock: 'kyb', fv: { comp: 10, reb: 14 }, sv: { lsc: 12, hsc: 1.5, reb: 12, sag: 103 }, src: SRC.betaKyb25 },
+    shercoSef24: { years: [2024, 2024], fork: 'kyb-48', shock: 'kyb', fv: { comp: 12, reb: 12 }, sv: { lsc: 14, hsc: 1.5, reb: 13, sag: 98 }, kg: [75, 85], src: SRC.shercoSef24 },
+    // Solo montaggio sospensioni confermato (schede ufficiali), click NON verificati:
+    husq24: { years: [2024, 2026], fork: 'wp-xact-48-cc', shock: 'wp-xact-link' },
+    gasgasEc24: { years: [2024, 2026], fork: 'wp-xplor-48', shock: 'wp-xact-link' }
+  };
+  const twin = (g) => Object.assign({}, g, { partial: true });
+
+  // ---- Marche e modelli -------------------------------------------------------
+  // color: colore principale dell'app quando è selezionata la marca.
+  // m(nome, forcella, mono, tipo, generazioni verificate)
+  const m = (name, fork, shock, type, gens) => ({ name, fork, shock, type, gens: gens || [] });
+  const BRANDS = {
+    KTM: { color: '#FF7A1A', models: [
+      m('300 EXC', 'wp-xplor-48', 'wp-xplor-pds', 'enduro', [G.ktmExc]), m('250 EXC', 'wp-xplor-48', 'wp-xplor-pds', 'enduro', [G.ktmExc]),
+      m('350 EXC-F', 'wp-xplor-48', 'wp-xplor-pds', 'enduro', [G.ktmExc]), m('250 EXC-F', 'wp-xplor-48', 'wp-xplor-pds', 'enduro', [twin(G.ktmExc)]),
+      m('450 EXC-F', 'wp-xplor-48', 'wp-xplor-pds', 'enduro', [twin(G.ktmExc)]), m('450 SX-F', 'wp-xact-48', 'wp-xact-link', 'cross', [G.ktmSxf]),
+      m('250 SX-F', 'wp-xact-48', 'wp-xact-link', 'cross', [twin(G.ktmSxf)]), m('125 SX', 'wp-xact-48', 'wp-xact-link', 'cross') ] },
+    Husqvarna: { color: '#5AA9FF', models: [
+      m('TE 300', 'wp-xplor-48', 'wp-xact-link', 'enduro', [G.husq24]), m('TE 250', 'wp-xplor-48', 'wp-xact-link', 'enduro', [G.husq24]),
+      m('FE 250', 'wp-xplor-48', 'wp-xact-link', 'enduro', [G.husq24]), m('FE 350', 'wp-xplor-48', 'wp-xact-link', 'enduro', [G.husq24]),
+      m('FE 450', 'wp-xplor-48', 'wp-xact-link', 'enduro', [G.husq24]), m('TC 125', 'wp-xact-48', 'wp-xact-link', 'cross'),
+      m('FC 250', 'wp-xact-48', 'wp-xact-link', 'cross'), m('FC 450', 'wp-xact-48', 'wp-xact-link', 'cross') ] },
+    GasGas: { color: '#FF4D4D', models: [
+      m('EC 300', 'wp-xplor-48', 'wp-xact-link', 'enduro', [G.gasgasEc24]), m('EC 250F', 'wp-xplor-48', 'wp-xact-link', 'enduro', [G.gasgasEc24]),
+      m('EC 350F', 'wp-xplor-48', 'wp-xact-link', 'enduro', [G.gasgasEc24]), m('MC 250F', 'wp-xact-48', 'wp-xact-link', 'cross'),
+      m('MC 450F', 'wp-xact-48', 'wp-xact-link', 'cross') ] },
+    Beta: { color: '#FF6B5E', models: [
+      m('RR 300', 'zf-48', 'zf', 'enduro', [G.betaZf25, G.betaZf2324]), m('RR 250', 'zf-48', 'zf', 'enduro', [G.betaZf25, G.betaZf2324]),
+      m('RR 350', 'zf-48', 'zf', 'enduro', [G.betaZf25, G.betaZf2324]), m('RR 390', 'zf-48', 'zf', 'enduro', [G.betaZf25, G.betaZf2324]),
+      m('RR 430', 'zf-48', 'zf', 'enduro', [G.betaZf25, G.betaZf2324]), m('RR 480', 'zf-48', 'zf', 'enduro', [G.betaZf25, G.betaZf2324]),
+      m('RR 300 Race', 'kyb-48', 'kyb', 'enduro', [G.betaRace25]), m('RX 300', 'kyb-48', 'kyb', 'cross', [G.betaRx300]),
+      m('RX 450', 'kyb-48', 'kyb', 'cross', [G.betaRx450]) ] },
+    Sherco: { color: '#4F9BFF', models: [
+      m('300 SEF Factory', 'kyb-48', 'kyb', 'enduro', [G.shercoSef24]), m('250 SEF Factory', 'kyb-48', 'kyb', 'enduro', [G.shercoSef24]),
+      m('300 SE Factory', 'kyb-48', 'kyb', 'enduro'), m('250 SE Factory', 'kyb-48', 'kyb', 'enduro'), m('450 SEF Factory', 'kyb-48', 'kyb', 'enduro') ] },
+    TM: { color: '#33B8FF', models: [
+      m('EN 300', 'kyb-48', 'tm', 'enduro'), m('EN 250 Fi', 'kyb-48', 'tm', 'enduro'),
+      m('MX 250', 'kyb-48', 'tm', 'cross'), m('MX 450 Fi', 'kyb-48', 'tm', 'cross') ] },
+    Honda: { color: '#FF3B3B', models: [
+      m('CRF 450RX', 'showa-49', 'showa', 'enduro'), m('CRF 250RX', 'showa-49', 'showa', 'enduro'),
+      m('CRF 450R', 'showa-49', 'showa', 'cross'), m('CRF 250R', 'showa-49', 'showa', 'cross') ] },
+    Yamaha: { color: '#5B8CFF', models: [
+      m('YZ 250FX', 'kyb-48-sss', 'kyb', 'enduro'), m('YZ 450FX', 'kyb-48-sss', 'kyb', 'enduro'),
+      m('WR 250F', 'kyb-48-sss', 'kyb', 'enduro'), m('YZ 250F', 'kyb-48-sss', 'kyb', 'cross'), m('YZ 450F', 'kyb-48-sss', 'kyb', 'cross') ] },
+    Kawasaki: { color: '#6CD04A', models: [
+      m('KX 450X', 'showa-49', 'showa', 'enduro'), m('KX 250X', 'showa-49', 'showa', 'enduro'),
+      m('KX 450', 'showa-49', 'showa', 'cross'), m('KX 250', 'showa-49', 'showa', 'cross') ] },
+    Fantic: { color: '#E9EEF5', models: [
+      m('XE 300', 'kyb-48-sss', 'kyb', 'enduro'), m('XEF 250', 'kyb-48-sss', 'kyb', 'enduro'),
+      m('XEF 450', 'kyb-48-sss', 'kyb', 'enduro'), m('XX 250', 'kyb-48-sss', 'kyb', 'cross') ] }
+  };
+
+  /** Modello e generazione (anni) che corrispondono alla scelta. */
+  function bikeInfo(brand, model, year) {
+    const B = BRANDS[brand];
+    const mdl = B && (B.models.find((x) => x.name === model) || B.models[0]);
+    if (!mdl) return null;
+    const gen = mdl.gens.find((g) => year >= g.years[0] && year <= g.years[1]) || null;
+    return { model: mdl, gen, fork: (gen && gen.fork) || mdl.fork, shock: (gen && gen.shock) || mdl.shock };
+  }
+
+  const YEARS = [2026, 2025, 2024, 2023, 2022, 2021, 2020, 2019, 2018];
+
+  const TIRES = [
+    'Michelin Enduro Medium', 'Michelin Enduro Xtrem', 'Michelin StarCross 6 Medium Soft',
+    'Metzeler 6 Days Extreme', 'Metzeler MC360 Mid Soft', 'Pirelli Scorpion MX32 Mid Soft',
+    'Pirelli Scorpion XC Mid Hard', 'Dunlop Geomax EN91', 'Dunlop Geomax MX34',
+    'Mitas Terra Force-EF', 'Maxxis Maxxcross EN', 'Altro'
+  ];
+  const WEAR = ['Nuova', 'Semi nuova', 'Usata', 'Molto usata'];
+  const INNER = ['Mousse', 'Camera d’aria', 'Camera rinforzata'];
+  const LEVELS = [
+    ['Amatoriale', 'Giro con gli amici, ritmo tranquillo'],
+    ['Esperto', 'Ritmo sostenuto, qualche gara'],
+    ['Agonista', 'Gare, spinge al limite']
+  ];
+
+  // ---- Percorso grafico del terreno ------------------------------------------------
+  // d = path SVG (viewBox 48x48) dell'icona.
+  // fx = effetti sulle regolazioni, in click "di morbidezza":
+  //   fc forc. compressione, fr forc. estensione, fa aria (bar),
+  //   sl mono basse vel., sh mono alte vel. (quarti di giro), sr mono estensione, sag (mm)
+  //   + = più aperto / più morbido / più veloce;  − = più chiuso / più duro / più lento
+  const TERRAIN = [
+    { key: 'place', label: 'Dove', q: 'Dove giri oggi?', opts: [
+      { id: 'cross', name: 'Pista cross', d: 'M4 40h12l10-14 6 14h12M18 16c6-6 14-6 20 0', fx: { fc: -2, sl: -2, sh: -1, sag: -2 } },
+      { id: 'pistaenduro', name: 'Pista da enduro', d: 'M12 38c-9 0-9-16 0-16h6l6-8h12c9 0 9 24 0 24zM30 14V4l7 3-7 3', fx: { fc: -1, sl: -1 } },
+      { id: 'fettucciato', name: 'Fettucciato da gara', d: 'M6 42V12M24 42V12M42 42V12M6 17l18 6 18-6M6 27l18 6 18-6', fx: { fc: 1, sl: 1, sag: -3 } },
+      { id: 'bosco', name: 'Enduro / bosco', d: 'M12 40V30M6 30l6-12 6 12zM34 40V28M26 28l8-16 8 16zM4 40h40', fx: { fc: 1, sl: 1, sr: -1 } },
+      { id: 'hard', name: 'Hard enduro', d: 'M4 40l10-18 8 8 8-16 14 26zM18 14l4-6', fx: { fc: 3, sl: 3, sh: 1, fr: -1, sr: -2, sag: 5 } },
+      { id: 'dune', name: 'Sabbia / dune', d: 'M4 34c8-8 14-8 20 0s12 8 20 0M4 42c8-6 14-6 20 0s12 6 20 0M34 6a4 4 0 1 0 0.1 0', fx: { fc: -2, sl: -2, fr: -1, sr: -1, sag: 5 } }
+    ] },
+    { key: 'ground', label: 'Fondo', q: 'Com’è il fondo?', opts: [
+      { id: 'fango', name: 'Fango', d: 'M4 38c6-4 10 4 16 0s10-4 16 0 6 2 8 0M16 26c-3-4-3-8 0-12 3 4 3 8 0 12zM30 28c-3-4-3-8 0-12 3 4 3 8 0 12z', fx: { fc: -1, sl: -1, fr: -1, sr: -1, sag: -5 } },
+      { id: 'dura', name: 'Terra dura', d: 'M4 40h40M8 40l6-8 6 4 6-10 6 6 6-4 4 12M14 32l2-6M26 26l-2-6', fx: { fc: 1, sl: 1 } },
+      { id: 'sassi', name: 'Sassi e pietre', d: 'M6 40c0-6 4-10 10-10s8 4 8 10zM24 40c0-8 6-14 12-14s8 6 8 14zM14 24c0-4 3-6 6-6s5 2 5 6z', fx: { fc: 2, sl: 1, sh: 1, sr: -1 } },
+      { id: 'radici', name: 'Radici', d: 'M24 4v16M24 20c-6 6-14 8-20 8M24 20c6 6 14 8 20 8M24 20v20M14 30c-2 4-2 8 0 10M34 30c2 4 2 8 0 10', fx: { fc: 2, sl: 2, fr: -1, sr: -2 } },
+      { id: 'sabbia', name: 'Sabbia', d: 'M4 38c8-6 14-6 20 0s12 6 20 0M12 26h1M20 22h1M30 24h1M36 18h1M16 16h1', fx: { fc: -1, sl: -1, sr: -1, sag: 3 } },
+      { id: 'erba', name: 'Erba bagnata', d: 'M8 40c0-10 2-18 6-24M16 40c0-8 4-14 8-18M28 40c0-10-2-18-6-26M36 40c0-8 2-14 6-18M38 6c-2 3-2 6 0 8 2-2 2-5 0-8z', fx: { fc: 2, sl: 2, sr: -1 } }
+    ] },
+    { key: 'pace', label: 'Ritmo', q: 'Com’è il tracciato?', opts: [
+      { id: 'veloce', name: 'Veloce e aperto', d: 'M4 24h24M8 16h16M10 32h14M30 12l12 12-12 12', fx: { fc: -2, sl: -1, sh: -1 } },
+      { id: 'misto', name: 'Misto', d: 'M4 36c8 0 8-24 16-24s8 24 16 24 6-12 8-12', fx: {} },
+      { id: 'tecnico', name: 'Lento e tecnico', d: 'M8 42h28c6 0 6-10 0-10H14c-6 0-6-10 0-10h20c6 0 6-10 0-10H10', fx: { fc: 2, sl: 2, sr: -1 } },
+      { id: 'salti', name: 'Salti e buche', d: 'M2 36c4-10 8-10 12 0s8 10 12 0 8-10 12 0 6-6 10-6', fx: { fc: -2, sl: -2, sh: -2, fr: 1, sr: 1 } }
+    ] }
+  ];
+
+  // ---- Sensazioni del pilota -------------------------------------------------------
+  // [testo, estremità, regolatore, direzione (+1 apri / −1 chiudi), quantità base]
+  const SYMPTOMS = {
+    front: [
+      ['Affonda troppo in frenata e sui gradini', 'fork', 'comp', -1, 2],
+      ['Dura sulle piccole asperità, mani stanche', 'fork', 'comp', 1, 2],
+      ['Rimbalza dopo buche e radici', 'fork', 'reb', -1, 2],
+      ['Si “impacca” nelle buche in serie', 'fork', 'reb', 1, 2],
+      ['Va a fondo corsa sui salti', 'fork', 'comp', -1, 3],
+      ['L’anteriore allarga in curva (sottosterzo)', 'fork', 'comp', 1, 1]
+    ],
+    rear: [
+      ['Scalcia su gradini e radici', 'shock', 'reb', -1, 2],
+      ['Perde trazione in salita', 'shock', 'lsc', 1, 2],
+      ['Si siede troppo, la moto allarga in curva', 'shock', 'lsc', -1, 2],
+      ['Va a pacco sui salti', 'shock', 'hsc', -1, 1],
+      ['Si “impacca” nelle buche in serie', 'shock', 'reb', 1, 2],
+      ['Dura sulle piccole asperità, poco grip', 'shock', 'lsc', 1, 2],
+      ['Il posteriore ondeggia / scodinzola', 'shock', 'reb', -1, 2],
+      ['Instabile in velocità (sterzo leggero)', 'shock', 'sag', 1, 3]
+    ]
+  };
+
+  window.PS_DATA = { ADJ, FORKS, SHOCKS, SHOCK_ADJ, BRANDS, YEARS, TIRES, WEAR, INNER, LEVELS, TERRAIN, SYMPTOMS, KG_RANGE: [75, 85], bikeInfo };
+})();
