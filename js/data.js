@@ -224,6 +224,12 @@
   function bars(k) {
     return [8, 16, 24, 32, 40].map((x, i) => 'M' + x + ' 42V' + (i < k ? 34 - i * 6 : 40)).join('') + 'M4 42h40';
   }
+  // Icona velocità: contachilometri con lancetta (angolo dal centro, gradi)
+  function gauge(deg) {
+    const a = (deg - 90) * Math.PI / 180;
+    const x = (24 + 15 * Math.cos(a)).toFixed(1), y = (34 + 15 * Math.sin(a)).toFixed(1);
+    return 'M6 34a18 18 0 0 1 36 0M24 34L' + x + ' ' + y + 'M10 22l3 2M24 14v3M38 22l-3 2M20 34a4 4 0 1 0 8 0';
+  }
   const TERRAIN = [
     { key: 'place', label: 'Dove', q: 'Dove giri oggi?', opts: [
       { id: 'cross', name: 'Pista cross', d: 'M4 40h12l10-14 6 14h12M18 16c6-6 14-6 20 0', fx: { fc: -2, sl: -2, sh: -1, sag: -2 } },
@@ -258,6 +264,11 @@
       { id: 'tecnico', name: 'Lento e tecnico', d: 'M8 42h28c6 0 6-10 0-10H14c-6 0-6-10 0-10h20c6 0 6-10 0-10H10', fx: { fc: 2, sl: 2, sr: -1, fh: 2 } },
       { id: 'bucato', name: 'Bucato senza salti', sub: 'Buche in serie, niente salti', d: 'M2 34c3-6 6-6 9 0s6 6 9 0 6-6 9 0 6 6 9 0 6-6 10 0M2 42h44', fx: { fc: 1, sl: 1, fr: 1, sr: 1 } },
       { id: 'salti', name: 'Salti e buche', d: 'M2 36c4-10 8-10 12 0s8 10 12 0 8-10 12 0 6-6 10-6', fx: { fc: -2, sl: -2, sh: -2, fr: 1, sr: 1, fh: -1 } }
+    ] },
+    { key: 'speed', label: 'Velocità', q: 'A che velocità vai?', opts: [
+      { id: 'v1', name: 'Bassa', d: gauge(-60), fx: { fc: 1, sl: 1, fh: 1 } },
+      { id: 'v2', name: 'Media', d: gauge(0), fx: {} },
+      { id: 'v3', name: 'Alta', d: gauge(60), fx: { fc: -1, sl: -1, sh: -1, sag: 2, fh: -2 } }
     ] }
   ];
 
@@ -286,5 +297,5 @@
     ]
   };
 
-  window.PS_DATA = { ADJ, FORKS, SHOCKS, SHOCK_ADJ, BRANDS, YEARS, TIRES, WEAR, INNER, LEVELS, TERRAIN, SYMPTOMS, KG_RANGE: [75, 85], bikeInfo, COMPOUNDS, compoundOf, FH_NOTE, MAKERS, DB_DATE: 'dicembre 2026', APP_VERSION: '1.5.1' };
+  window.PS_DATA = { ADJ, FORKS, SHOCKS, SHOCK_ADJ, BRANDS, YEARS, TIRES, WEAR, INNER, LEVELS, TERRAIN, SYMPTOMS, KG_RANGE: [75, 85], bikeInfo, COMPOUNDS, compoundOf, FH_NOTE, MAKERS, DB_DATE: 'dicembre 2026', APP_VERSION: '1.5.3' };
 })();
