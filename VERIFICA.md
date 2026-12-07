@@ -56,3 +56,14 @@ Pressione di serie indicata dai costruttori: KTM 300 EXC 1,0/1,0 bar; Sherco SEF
   - Con mescola Hard la compressione di quella ruota si apre di 1 click.
   - L'app avvisa quando la mescola non è adatta al terreno.
   - È una **regola pratica**, non un valore preso da un manuale.
+
+## Aggiornamento v1.3 – terreno
+
+- **Dove › Linea** (bosco veloce cronometrato): compressione un po' più chiusa per sostenere la moto in velocità (regola pratica).
+- **Fondo**: si possono scegliere più voci. Gli effetti si fanno in media. È stata aggiunta la voce **Canali**: compressione della forcella leggermente più chiusa e +2 mm di SAG per avere più stabilità (regola pratica).
+- **Aderenza** (molto bassa / bassa / buona / alta / molto alta):
+  - con aderenza bassa la compressione si apre e l'estensione rallenta;
+  - con aderenza alta si chiude;
+  - con camera d'aria e aderenza bassa la pressione delle gomme scende un po'.
+  
+  Anche questa è una regola pratica.
