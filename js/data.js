@@ -72,10 +72,15 @@
     betaRx450: { years: [2025, 2025], fork: 'kyb-48', shock: 'kyb', fv: { comp: 10, reb: 14 }, sv: { lsc: 12, hsc: 1.5, reb: 12, sag: 103 }, src: SRC.betaKyb25 },
     shercoSef24: { years: [2024, 2024], fork: 'kyb-48', shock: 'kyb', fv: { comp: 12, reb: 12 }, sv: { lsc: 14, hsc: 1.5, reb: 13, sag: 98 }, kg: [75, 85], src: SRC.shercoSef24 },
     // Solo montaggio sospensioni confermato (schede ufficiali), click NON verificati:
-    husq24: { years: [2024, 2026], fork: 'wp-xact-48-cc', shock: 'wp-xact-link' },
+    husq24: { years: [2024, 2027], fork: 'wp-xact-48-cc', shock: 'wp-xact-link' },
+    ktmSxfFe27: { years: [2027, 2027], fork: 'wp-xact-48-cc', shock: 'wp-xact-link' },
     gasgasEc24: { years: [2024, 2026], fork: 'wp-xplor-48', shock: 'wp-xact-link' }
   };
   const twin = (g) => Object.assign({}, g, { partial: true });
+  // Stessa piattaforma negli anni successivi (costruttore: cambiano solo le grafiche)
+  const sameAs = (g, years, note) => Object.assign({}, g, { years, partial: true, src: g.src + ' – ' + note });
+  const exc2627 = sameAs(G.ktmExc, [2026, 2027], 'gamma 2026-2027 con stessa ciclistica e sospensioni');
+  const sxf2627 = sameAs(G.ktmSxf, [2026, 2027], 'stessa forcella XACT ad aria nel 2026-2027');
 
   // ---- Marche e modelli -------------------------------------------------------
   // color: colore principale dell'app quando è selezionata la marca.
@@ -83,10 +88,11 @@
   const m = (name, fork, shock, type, gens) => ({ name, fork, shock, type, gens: gens || [] });
   const BRANDS = {
     KTM: { color: '#FF7A1A', models: [
-      m('300 EXC', 'wp-xplor-48', 'wp-xplor-pds', 'enduro', [G.ktmExc]), m('250 EXC', 'wp-xplor-48', 'wp-xplor-pds', 'enduro', [G.ktmExc]),
-      m('350 EXC-F', 'wp-xplor-48', 'wp-xplor-pds', 'enduro', [G.ktmExc]), m('250 EXC-F', 'wp-xplor-48', 'wp-xplor-pds', 'enduro', [twin(G.ktmExc)]),
-      m('450 EXC-F', 'wp-xplor-48', 'wp-xplor-pds', 'enduro', [twin(G.ktmExc)]), m('450 SX-F', 'wp-xact-48', 'wp-xact-link', 'cross', [G.ktmSxf]),
-      m('250 SX-F', 'wp-xact-48', 'wp-xact-link', 'cross', [twin(G.ktmSxf)]), m('125 SX', 'wp-xact-48', 'wp-xact-link', 'cross') ] },
+      m('300 EXC', 'wp-xplor-48', 'wp-xplor-pds', 'enduro', [G.ktmExc, exc2627]), m('250 EXC', 'wp-xplor-48', 'wp-xplor-pds', 'enduro', [G.ktmExc, exc2627]),
+      m('350 EXC-F', 'wp-xplor-48', 'wp-xplor-pds', 'enduro', [G.ktmExc, exc2627]), m('250 EXC-F', 'wp-xplor-48', 'wp-xplor-pds', 'enduro', [twin(G.ktmExc), exc2627]),
+      m('450 EXC-F', 'wp-xplor-48', 'wp-xplor-pds', 'enduro', [twin(G.ktmExc), exc2627]), m('500 EXC-F', 'wp-xplor-48', 'wp-xplor-pds', 'enduro', [twin(G.ktmExc), exc2627]),
+      m('450 SX-F', 'wp-xact-48', 'wp-xact-link', 'cross', [G.ktmSxf, sxf2627]), m('450 SX-F Factory Ed.', 'wp-xact-48', 'wp-xact-link', 'cross', [G.ktmSxfFe27]),
+      m('250 SX-F', 'wp-xact-48', 'wp-xact-link', 'cross', [twin(G.ktmSxf), sxf2627]), m('125 SX', 'wp-xact-48', 'wp-xact-link', 'cross') ] },
     Husqvarna: { color: '#5AA9FF', models: [
       m('TE 300', 'wp-xplor-48', 'wp-xact-link', 'enduro', [G.husq24]), m('TE 250', 'wp-xplor-48', 'wp-xact-link', 'enduro', [G.husq24]),
       m('FE 250', 'wp-xplor-48', 'wp-xact-link', 'enduro', [G.husq24]), m('FE 350', 'wp-xplor-48', 'wp-xact-link', 'enduro', [G.husq24]),
@@ -131,15 +137,26 @@
     return { model: mdl, gen, fork: (gen && gen.fork) || mdl.fork, shock: (gen && gen.shock) || mdl.shock };
   }
 
-  const YEARS = [2026, 2025, 2024, 2023, 2022, 2021, 2020, 2019, 2018];
+  const YEARS = [2027, 2026, 2025, 2024, 2023, 2022, 2021, 2020, 2019, 2018];
 
   const TIRES = [
     'Michelin Enduro Medium', 'Michelin Enduro Xtrem', 'Michelin StarCross 6 Medium Soft',
     'Metzeler 6 Days Extreme', 'Metzeler MC360 Mid Soft', 'Pirelli Scorpion MX32 Mid Soft',
-    'Pirelli Scorpion XC Mid Hard', 'Dunlop Geomax EN91', 'Dunlop Geomax MX34',
-    'Mitas Terra Force-EF', 'Maxxis Maxxcross EN', 'Altro'
+    'Pirelli Scorpion XC Mid Hard', 'Pirelli Scorpion XC Mid Soft', 'Dunlop Geomax EN91', 'Dunlop Geomax MX34',
+    'Mitas Terra Force-EF Super Light', 'Mitas Terra Force-EH (hard enduro)', 'Maxxis Maxxcross EN',
+    'Michelin Enduro Hard', 'Metzeler 6 Days Extreme Soft', 'Altro'
   ];
   const WEAR = ['Nuova', 'Semi nuova', 'Usata', 'Molto usata'];
+  // Mescole: dalla più morbida alla più dura
+  const COMPOUNDS = ['Extra soft', 'Soft', 'Medium', 'Hard'];
+  /** Mescola dedotta dal nome del pneumatico (l'utente può cambiarla). */
+  function compoundOf(name) {
+    const n = (name || '').toLowerCase();
+    if (/xtrem|extreme|super ?soft|hard enduro|gummy/.test(n)) return 0;
+    if (/mid ?hard|\bhard\b/.test(n)) return 3;
+    if (/soft/.test(n)) return 1;
+    return 2;
+  }
   const INNER = ['Mousse', 'Camera d’aria', 'Camera rinforzata'];
   const LEVELS = [
     ['Amatoriale', 'Giro con gli amici, ritmo tranquillo'],
@@ -153,22 +170,35 @@
   //   fc forc. compressione, fr forc. estensione, fa aria (bar),
   //   sl mono basse vel., sh mono alte vel. (quarti di giro), sr mono estensione, sag (mm)
   //   + = più aperto / più morbido / più veloce;  − = più chiuso / più duro / più lento
+  // Icona aderenza: tacche piene fino al livello scelto
+  function bars(k) {
+    return [8, 16, 24, 32, 40].map((x, i) => 'M' + x + ' 42V' + (i < k ? 34 - i * 6 : 40)).join('') + 'M4 42h40';
+  }
   const TERRAIN = [
     { key: 'place', label: 'Dove', q: 'Dove giri oggi?', opts: [
       { id: 'cross', name: 'Pista cross', d: 'M4 40h12l10-14 6 14h12M18 16c6-6 14-6 20 0', fx: { fc: -2, sl: -2, sh: -1, sag: -2 } },
       { id: 'pistaenduro', name: 'Pista da enduro', d: 'M12 38c-9 0-9-16 0-16h6l6-8h12c9 0 9 24 0 24zM30 14V4l7 3-7 3', fx: { fc: -1, sl: -1 } },
       { id: 'fettucciato', name: 'Fettucciato da gara', d: 'M6 42V12M24 42V12M42 42V12M6 17l18 6 18-6M6 27l18 6 18-6', fx: { fc: 1, sl: 1, sag: -3 } },
+      { id: 'linea', name: 'Linea', sub: 'Bosco veloce cronometrato', d: 'M10 42V32M5 32l5-10 5 10zM22 42V30M16 30l6-12 6 12zM36 16a9 9 0 1 0 0.1 0M36 10v6l4 3M33 4h6', fx: { fc: -1, sl: -1, sh: -1 } },
       { id: 'bosco', name: 'Enduro / bosco', d: 'M12 40V30M6 30l6-12 6 12zM34 40V28M26 28l8-16 8 16zM4 40h40', fx: { fc: 1, sl: 1, sr: -1 } },
       { id: 'hard', name: 'Hard enduro', d: 'M4 40l10-18 8 8 8-16 14 26zM18 14l4-6', fx: { fc: 3, sl: 3, sh: 1, fr: -1, sr: -2, sag: 5 } },
       { id: 'dune', name: 'Sabbia / dune', d: 'M4 34c8-8 14-8 20 0s12 8 20 0M4 42c8-6 14-6 20 0s12 6 20 0M34 6a4 4 0 1 0 0.1 0', fx: { fc: -2, sl: -2, fr: -1, sr: -1, sag: 5 } }
     ] },
-    { key: 'ground', label: 'Fondo', q: 'Com’è il fondo?', opts: [
+    { key: 'ground', label: 'Fondo', q: 'Com’è il fondo?', multi: true, opts: [
       { id: 'fango', name: 'Fango', d: 'M4 38c6-4 10 4 16 0s10-4 16 0 6 2 8 0M16 26c-3-4-3-8 0-12 3 4 3 8 0 12zM30 28c-3-4-3-8 0-12 3 4 3 8 0 12z', fx: { fc: -1, sl: -1, fr: -1, sr: -1, sag: -5 } },
       { id: 'dura', name: 'Terra dura', d: 'M4 40h40M8 40l6-8 6 4 6-10 6 6 6-4 4 12M14 32l2-6M26 26l-2-6', fx: { fc: 1, sl: 1 } },
       { id: 'sassi', name: 'Sassi e pietre', d: 'M6 40c0-6 4-10 10-10s8 4 8 10zM24 40c0-8 6-14 12-14s8 6 8 14zM14 24c0-4 3-6 6-6s5 2 5 6z', fx: { fc: 2, sl: 1, sh: 1, sr: -1 } },
       { id: 'radici', name: 'Radici', d: 'M24 4v16M24 20c-6 6-14 8-20 8M24 20c6 6 14 8 20 8M24 20v20M14 30c-2 4-2 8 0 10M34 30c2 4 2 8 0 10', fx: { fc: 2, sl: 2, fr: -1, sr: -2 } },
       { id: 'sabbia', name: 'Sabbia', d: 'M4 38c8-6 14-6 20 0s12 6 20 0M12 26h1M20 22h1M30 24h1M36 18h1M16 16h1', fx: { fc: -1, sl: -1, sr: -1, sag: 3 } },
+      { id: 'canali', name: 'Canali', d: 'M4 42c6-10 10-26 12-36M14 42c4-10 6-26 6-36M30 42c-2-10-4-26-4-36M42 42c-4-10-8-26-10-36M10 30h10M28 30h10', fx: { fc: -1, sag: 2 } },
       { id: 'erba', name: 'Erba bagnata', d: 'M8 40c0-10 2-18 6-24M16 40c0-8 4-14 8-18M28 40c0-10-2-18-6-26M36 40c0-8 2-14 6-18M38 6c-2 3-2 6 0 8 2-2 2-5 0-8z', fx: { fc: 2, sl: 2, sr: -1 } }
+    ] },
+    { key: 'grip', label: 'Aderenza', q: 'Quanta aderenza c’è?', opts: [
+      { id: 'g1', name: 'Molto bassa', d: bars(1), fx: { fc: 2, sl: 2, sr: -1 }, press: -0.1 },
+      { id: 'g2', name: 'Bassa', d: bars(2), fx: { fc: 1, sl: 1 }, press: -0.05 },
+      { id: 'g3', name: 'Buona', d: bars(3), fx: {} },
+      { id: 'g4', name: 'Alta', d: bars(4), fx: { fc: -1, sl: -1 } },
+      { id: 'g5', name: 'Molto alta', d: bars(5), fx: { fc: -1, sl: -2, sh: -1 } }
     ] },
     { key: 'pace', label: 'Ritmo', q: 'Com’è il tracciato?', opts: [
       { id: 'veloce', name: 'Veloce e aperto', d: 'M4 24h24M8 16h16M10 32h14M30 12l12 12-12 12', fx: { fc: -2, sl: -1, sh: -1 } },
@@ -201,5 +231,5 @@
     ]
   };
 
-  window.PS_DATA = { ADJ, FORKS, SHOCKS, SHOCK_ADJ, BRANDS, YEARS, TIRES, WEAR, INNER, LEVELS, TERRAIN, SYMPTOMS, KG_RANGE: [75, 85], bikeInfo };
+  window.PS_DATA = { ADJ, FORKS, SHOCKS, SHOCK_ADJ, BRANDS, YEARS, TIRES, WEAR, INNER, LEVELS, TERRAIN, SYMPTOMS, KG_RANGE: [75, 85], bikeInfo, COMPOUNDS, compoundOf };
 })();

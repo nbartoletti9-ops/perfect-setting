@@ -38,6 +38,8 @@
   }
   const stockKey = (d) => [d.brand, d.model, d.year, d.fork, d.shock].join('|');
 
+  const ids = (v) => (Array.isArray(v) ? v : v ? [v] : []);
+
   function findOpt(stepKey, id) {
     const step = D.TERRAIN.find((s) => s.key === stepKey);
     return step && step.opts.find((o) => o.id === id);
@@ -72,16 +74,20 @@
     else if (diff < -10) notes.push('Sei sotto ' + lo + ' kg: il costruttore prescrive molle più morbide. Le regolazioni compensano solo in parte.');
     else if (diff !== 0) notes.push('Piccola differenza di peso: il costruttore indica di compensarla con il precarico molla (SAG).');
     if (stock.status === 'none') notes.unshift('I click di serie di questa moto/anno NON sono verificati su un manuale: inseriscili dal libretto in Moto › Valori di serie, poi ricalcola.');
-    else if (stock.status === 'partial') notes.unshift('Click di serie presi dal modello gemello (' + stock.src + '): confrontali con il tuo libretto.');
+    else if (stock.status === 'partial') notes.unshift('Click di serie presi da un modello o anno gemello (' + stock.src + '): confrontali con il tuo libretto.');
 
     // Livello
     if (draft.level === 0) add({ fc: 2, sl: 2, sh: 1 }, 'Livello amatoriale: più comfort e grip');
     if (draft.level === 2) add({ fc: -2, sl: -2, sh: -1, fr: 1, sr: 1 }, 'Livello agonista: più sostegno');
 
     // Terreno
+    // Terreno: con più scelte (es. fondo misto) gli effetti si fanno in media
     D.TERRAIN.forEach((s) => {
-      const o = findOpt(s.key, draft[s.key]);
-      if (o) add(o.fx, s.label + ': ' + o.name);
+      const opts = ids(draft[s.key]).map((id) => findOpt(s.key, id)).filter(Boolean);
+      if (!opts.length) return;
+      const avg = {};
+      opts.forEach((o) => Object.keys(o.fx).forEach((k) => { avg[k] = (avg[k] || 0) + o.fx[k] / opts.length; }));
+      add(avg, s.label + ': ' + opts.map((o) => o.name).join(' + '));
     });
 
     // Gomme
@@ -91,6 +97,18 @@
     if (wf >= 2) add({ fc: wf - 1 }, 'Gomma anteriore ' + D.WEAR[wf].toLowerCase() + ': meno grip');
     if (wr >= 2) add({ sl: wr - 1 }, 'Gomma posteriore ' + D.WEAR[wr].toLowerCase() + ': meno grip');
     if (wf === 3 || wr === 3) notes.push('Una gomma è molto usata: la regolazione compensa solo in parte, valuta la sostituzione.');
+
+    // Mescola (regola pratica, non da manuale): la mescola dura ha meno grip sul bagnato
+    // e sui sassi, si compensa con compressione un po' più aperta su quella ruota.
+    const cpd = (end) => { const x = end === 'rear' && t.same ? t.front : t[end]; return x && x.comp != null ? x.comp : D.compoundOf(x && x.model); };
+    const cf = cpd('front'), cr = cpd('rear');
+    if (cf === 3) add({ fc: 1 }, 'Mescola dura anteriore: meno grip');
+    if (cr === 3) add({ sl: 1 }, 'Mescola dura posteriore: meno grip');
+    const grounds = ids(draft.ground);
+    const wet = grounds.some((g) => ['fango', 'radici', 'erba', 'sassi'].includes(g)) || draft.place === 'hard' || ['g1', 'g2'].includes(draft.grip);
+    const fast = grounds.includes('dura') || ['cross', 'linea'].includes(draft.place) || draft.pace === 'veloce';
+    if ((cf === 3 || cr === 3) && wet) notes.push('Mescola dura su fondo bagnato/sassoso/radici: poco grip, meglio una soft o extra soft.');
+    if ((cf === 0 || cr === 0) && fast) notes.push('Mescola extra soft su fondo duro e veloce: si consuma in fretta e i tasselli si muovono, meglio medium o hard.');
 
     // Mousse / camera
     let pressure = null;
@@ -133,10 +151,12 @@
 
   /** Pressione gomme consigliata (solo con camera d'aria). */
   function tirePressure(draft, diff) {
-    const base = { cross: [0.95, 0.9], pistaenduro: [0.95, 0.9], fettucciato: [0.9, 0.85], bosco: [0.9, 0.8], hard: [0.7, 0.6], dune: [1.0, 0.9] };
-    const g = { fango: -0.05, sassi: -0.05, radici: -0.1, erba: -0.05, dura: 0.05, sabbia: 0 };
+    const base = { linea: [0.95, 0.85], cross: [0.95, 0.9], pistaenduro: [0.95, 0.9], fettucciato: [0.9, 0.85], bosco: [0.9, 0.8], hard: [0.7, 0.6], dune: [1.0, 0.9] };
+    const g = { canali: 0, fango: -0.05, sassi: -0.05, radici: -0.1, erba: -0.05, dura: 0.05, sabbia: 0 };
     let [f, r] = base[draft.place] || [0.9, 0.8];
-    const gd = g[draft.ground] || 0;
+    const gs = ids(draft.ground);
+    const gripOpt = findOpt('grip', draft.grip);
+    const gd = (gs.length ? gs.reduce((a, x) => a + (g[x] || 0), 0) / gs.length : 0) + ((gripOpt && gripOpt.press) || 0);
     f += gd; r += gd;
     const w = Math.max(-0.1, Math.min(0.1, (diff / 10) * 0.05));
     f += w; r += w;

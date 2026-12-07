@@ -14,13 +14,14 @@
     return {
       brand: 'KTM', model: i.model.name, year: 2025, fork: i.fork, shock: i.shock,
       tires: { same: false, front: { model: D.TIRES[0], wear: 0 }, rear: { model: D.TIRES[3], wear: 0 } },
-      inner: 0, mousseWear: 1, kg: 80, level: 1, place: null, ground: null, pace: null
+      inner: 0, mousseWear: 1, kg: 80, level: 1, place: null, ground: [], grip: null, pace: null
     };
   }
   let draft = Object.assign(defaultDraft(), load('ps.draft', {}));
   const FK = (id) => D.FORKS[id] || D.FORKS['custom-fork'];
   const SH = (id) => D.SHOCKS[id] || D.SHOCKS['custom-shock'];
   if (!D.BRANDS[draft.brand]) draft = defaultDraft();
+  if (!Array.isArray(draft.ground)) draft.ground = draft.ground ? [draft.ground] : [];
   if (!FK(draft.fork) || !SH(draft.shock)) { const i = D.bikeInfo(draft.brand, draft.model, draft.year); draft.model = i.model.name; draft.fork = i.fork; draft.shock = i.shock; }
   let saved = load('ps.saved', []);
   let overrides = load('ps.overrides', {});
@@ -33,11 +34,16 @@
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const num = (v) => String(v).replace('.', ',');
   const today = () => new Date().toLocaleDateString('it-IT');
-  const optName = (key, id) => { const s = D.TERRAIN.find((x) => x.key === key); const o = s && s.opts.find((x) => x.id === id); return o ? o.name : ''; };
-  const optD = (key, id) => { const s = D.TERRAIN.find((x) => x.key === key); const o = s && s.opts.find((x) => x.id === id); return o ? o.d : ''; };
+  const ids = (v) => (Array.isArray(v) ? v : v ? [v] : []);
+  const findO = (key, id) => { const s = D.TERRAIN.find((x) => x.key === key); return s && s.opts.find((x) => x.id === id); };
+  const optName = (key, v) => ids(v).map((id) => { const o = findO(key, id); return o ? o.name : ''; }).filter(Boolean).join(' + ');
+  const optD = (key, v) => { const o = findO(key, ids(v)[0]); return o ? o.d : ''; };
+  const answered = (s) => ids(draft[s.key]).length > 0;
+  const terrainNames = (d) => D.TERRAIN.map((s) => optName(s.key, d[s.key])).filter(Boolean);
   const bikeName = (d) => d.brand + ' ' + d.model;
   const brandColor = (b) => (D.BRANDS[b] || D.BRANDS.KTM).color;
   const curSaved = () => saved.find((s) => s.id === S.viewId);
+  const compOf = (tt) => (tt && tt.comp != null ? tt.comp : D.compoundOf(tt && tt.model));
 
   function setAccent(brand) {
     const c = brandColor(brand);
@@ -114,7 +120,10 @@
       return '<div class="card" style="gap:10px;padding:12px 14px"><div class="row">' +
         '<div style="font-family:var(--display);font-weight:800;font-size:18px;color:var(--accent);width:76px">' + label + '</div>' +
         '<select class="field sm fill" aria-label="Modello pneumatico ' + label + '" data-f="tire" data-end="' + end + '">' + D.TIRES.map((n) => '<option' + (n === tt.model ? ' selected' : '') + '>' + esc(n) + '</option>').join('') + '</select></div>' +
-        '<div class="grid4">' + D.WEAR.map((w, i) => '<button class="opt sm' + (tt.wear === i ? ' on' : '') + '" data-a="wear" data-end="' + end + '" data-v="' + i + '">' + tread([14, 10, 6, 3][i]) + '<span>' + w + '</span></button>').join('') + '</div></div>';
+        '<div class="small">Usura</div>' +
+        '<div class="grid4">' + D.WEAR.map((w, i) => '<button class="opt sm' + (tt.wear === i ? ' on' : '') + '" data-a="wear" data-end="' + end + '" data-v="' + i + '">' + tread([14, 10, 6, 3][i]) + '<span>' + w + '</span></button>').join('') + '</div>' +
+        '<div class="small">Mescola</div>' +
+        '<div class="grid4">' + D.COMPOUNDS.map((c, i) => '<button class="opt sm' + (compOf(tt) === i ? ' on' : '') + '" style="min-height:44px;font-size:12px" data-a="cpd" data-end="' + end + '" data-v="' + i + '">' + c + '</button>').join('') + '</div></div>';
     };
     return '<div class="screen" style="gap:12px">' + header('Pneumatici', 'Passo 2 di 4') + progress(2) +
       '<button class="toggle" data-a="same" aria-pressed="' + t.same + '"><span>Stessa gomma anteriore e posteriore</span><span class="switch' + (t.same ? ' on' : '') + '"><b></b></span></button>' +
@@ -142,17 +151,20 @@
   V.terreno = () => {
     setAccent(draft.brand);
     const steps = D.TERRAIN;
-    const done = S.tStep >= 3;
+    const done = S.tStep >= steps.length;
     const crumbs = '<div class="crumbs">' + steps.map((s, i) => {
-      const v = draft[s.key];
+      const v = answered(s);
       const cls = i === S.tStep ? ' on' : v ? ' done' : '';
-      return '<button class="crumb' + cls + '" data-a="tstep" data-v="' + i + '">' + esc(v ? optName(s.key, v) : (i + 1) + ' · ' + s.label) + '</button>';
+      return '<button class="crumb' + cls + '" data-a="tstep" data-v="' + i + '">' + esc(v ? optName(s.key, draft[s.key]) : (i + 1) + ' · ' + s.label) + '</button>';
     }).join('') + '</div>';
     let body;
     if (!done) {
       const s = steps[S.tStep];
-      body = '<div class="q">' + s.q + '</div><div class="grid2">' + s.opts.map((o) =>
-        '<button class="ttile' + (draft[s.key] === o.id ? ' on' : '') + '" data-a="tpick" data-v="' + o.id + '">' + terrSvg(o.d) + '<span>' + o.name + '</span></button>').join('') + '</div>';
+      const sel = ids(draft[s.key]);
+      body = '<div class="q">' + s.q + '</div>' + (s.multi ? '<div class="hint" style="margin-top:-6px">Puoi sceglierne più di uno.</div>' : '') +
+        '<div class="grid2">' + s.opts.map((o) =>
+        '<button class="ttile' + (sel.includes(o.id) ? ' on' : '') + '" aria-pressed="' + sel.includes(o.id) + '" data-a="tpick" data-v="' + o.id + '">' + terrSvg(o.d) + '<span style="text-align:center">' + o.name + (o.sub ? '<br><span class="small">' + o.sub + '</span>' : '') + '</span></button>').join('') + '</div>' +
+        (s.multi ? '<div class="grow"></div><button class="cta" data-a="tnext"' + (sel.length ? '' : ' disabled') + '>Avanti</button>' : '');
     } else {
       body = '<div class="q">Il tuo percorso</div><div class="stack" style="gap:10px">' + steps.map((s, i) =>
         '<button class="card row sum" style="flex-direction:row;text-align:left" data-a="tstep" data-v="' + i + '">' + terrSvg(optD(s.key, draft[s.key])) +
@@ -170,7 +182,7 @@
   }
   function statusText(st) {
     if (st.status === 'ok') return 'Click di serie da: ' + st.src + '.';
-    if (st.status === 'partial') return 'Click del modello gemello (' + st.src + '): confrontali con il tuo libretto.';
+    if (st.status === 'partial') return 'Click di un modello o anno gemello (' + st.src + '): confrontali con il tuo libretto.';
     if (st.status === 'user') return 'Stai usando i click di serie che hai inserito tu.';
     return 'Per questa moto/anno non ho trovato i click di serie su un manuale: tocca “Valori di serie” e copiali dal libretto, il calcolo parte da lì.';
   }
@@ -211,7 +223,7 @@
       ? '<div class="row"><div class="mini"><div class="small">Mousse (' + esc(D.WEAR[r.d.mousseWear].toLowerCase()) + ')</div><div class="t">Nessuna pressione</div><div class="small">Sensazione ' + esc(p.feel) + '</div></div></div>'
       : '<div class="row"><div class="mini"><div class="small">Pressione ant.</div><div class="big">' + num(p.front) + ' <small style="font-size:14px">bar</small></div></div>' +
         '<div class="mini"><div class="small">Pressione post.</div><div class="big">' + num(p.rear) + ' <small style="font-size:14px">bar</small></div></div></div>';
-    const kicker = bikeName(r.d) + ' · ' + r.d.kg + ' kg · ' + [optName('place', r.d.place), optName('ground', r.d.ground), optName('pace', r.d.pace)].join(' · ');
+    const kicker = bikeName(r.d) + ' · ' + r.d.kg + ' kg · ' + terrainNames(r.d).join(' · ');
     const hist = r.saved && r.saved.history && r.saved.history.length
       ? '<details class="card"><summary>Storico correzioni <span class="small">' + r.saved.history.length + '</span></summary><ul class="plain">' +
         r.saved.history.slice().reverse().map((h) => '<li>' + esc(h.date) + ' – ' + esc(h.text) + '</li>').join('') + '</ul></details>' : '';
@@ -221,8 +233,8 @@
         '<input id="nome" class="field fill" maxlength="40" value="' + esc(suggestName(r.d)) + '">' +
         '<button class="cta" style="min-height:56px;font-size:22px;padding:0 18px" data-a="save">Salva</button></div></div>';
     return '<div class="screen" style="gap:12px">' + header(r.saved ? r.saved.name : 'Il tuo setting', kicker) +
-      '<div class="card" style="gap:6px"><div class="row"><div class="group-title fill">FORCELLA</div><div class="small">' + esc(FK(r.d.fork).name) + '</div></div>' + rows('fork', forkAdj) + '</div>' +
-      '<div class="card" style="gap:6px"><div class="row"><div class="group-title fill">MONO</div><div class="small">' + esc(SH(r.d.shock).name) + '</div></div>' + rows('shock', E.shockAdj(r.d.shock).filter((k) => r.values.shock[k] !== undefined)) + '</div>' +
+      '<div class="card" style="gap:6px"><div><div class="group-title">FORCELLA</div><div class="small">' + esc(FK(r.d.fork).name) + '</div></div>' + rows('fork', forkAdj) + '</div>' +
+      '<div class="card" style="gap:6px"><div><div class="group-title">MONO</div><div class="small">' + esc(SH(r.d.shock).name) + '</div></div>' + rows('shock', E.shockAdj(r.d.shock).filter((k) => r.values.shock[k] !== undefined)) + '</div>' +
       press +
       '<div class="small">Click contati da tutto chiuso (senso orario). Badge = scarto dal setting di serie: <b style="color:var(--soft)">verde più aperto/morbido</b>, <b style="color:var(--hard)">arancio più chiuso/duro</b>.</div>' +
       '<button class="btn" data-a="edit">' + (S.editing ? 'Fine ritocchi' : 'Ritocca a mano') + '</button>' +
@@ -233,7 +245,9 @@
 
   function suggestName(d) {
     const mese = new Date().toLocaleDateString('it-IT', { month: 'long' });
-    return [optName('place', d.place), optName('ground', d.ground), mese].filter(Boolean).join(' ').replace(/ \/ /g, ' ');
+    const place = optName('place', d.place).replace(/ \(.*\)/, '').replace(/ \/ /g, ' ');
+    const ground = (findO('ground', ids(d.ground)[0]) || {}).name || '';
+    return [place, ground, mese].filter(Boolean).join(' ');
   }
 
   function sensTargets() {
@@ -364,17 +378,25 @@
     stk: (el) => { const { end, k } = el.dataset; editOverride((o) => { o[end][k] = bump(o[end][k], k, Number(el.dataset.v)); }); render(); },
     stkReset: () => { delete overrides[E.stockKey(draft)]; store('ps.overrides', overrides); render(); },
     same: () => { draft.tires.same = !draft.tires.same; saveDraft(); render(); },
+    cpd: (el) => { const v = Number(el.dataset.v); draft.tires[el.dataset.end].comp = v; if (draft.tires.same) draft.tires.rear.comp = v; saveDraft(); render(); },
     wear: (el) => { draft.tires[el.dataset.end].wear = Number(el.dataset.v); if (draft.tires.same) draft.tires.rear.wear = Number(el.dataset.v); saveDraft(); render(); },
     inner: (el) => { draft.inner = Number(el.dataset.v); saveDraft(); render(); },
     mw: (el) => { draft.mousseWear = Number(el.dataset.v); saveDraft(); render(); },
     kg: (el) => { draft.kg = Math.min(150, Math.max(40, draft.kg + Number(el.dataset.v))); saveDraft(); render(); },
     level: (el) => { draft.level = Number(el.dataset.v); saveDraft(); render(); },
-    toTerrain: () => { const i = D.TERRAIN.findIndex((s) => !draft[s.key]); S.tStep = i < 0 ? 3 : i; go('terreno'); },
-    tstep: (el) => { const i = Number(el.dataset.v); const first = D.TERRAIN.findIndex((s) => !draft[s.key]); if (first < 0 || i <= first) { S.tStep = i; render(); } },
+    toTerrain: () => { const i = D.TERRAIN.findIndex((s) => !answered(s)); S.tStep = i < 0 ? D.TERRAIN.length : i; go('terreno'); },
+    tstep: (el) => { const i = Number(el.dataset.v); const first = D.TERRAIN.findIndex((s) => !answered(s)); if (first < 0 || i <= first) { S.tStep = i; render(); } },
+    tnext: () => { const next = D.TERRAIN.findIndex((s, i) => i > S.tStep && !answered(s)); S.tStep = next < 0 ? D.TERRAIN.length : next; render(); window.scrollTo(0, 0); },
     tpick: (el) => {
-      draft[D.TERRAIN[S.tStep].key] = el.dataset.v; saveDraft();
-      const next = D.TERRAIN.findIndex((s, i) => i > S.tStep && !draft[s.key]);
-      S.tStep = next < 0 ? 3 : next; render(); window.scrollTo(0, 0);
+      const st = D.TERRAIN[S.tStep];
+      if (st.multi) {
+        const cur = ids(draft[st.key]); const v = el.dataset.v;
+        draft[st.key] = cur.includes(v) ? cur.filter((x) => x !== v) : cur.concat(v);
+        saveDraft(); render(); return;
+      }
+      draft[st.key] = el.dataset.v; saveDraft();
+      const next = D.TERRAIN.findIndex((s, i) => i > S.tStep && !answered(s));
+      S.tStep = next < 0 ? D.TERRAIN.length : next; render(); window.scrollTo(0, 0);
     },
     calc: () => {
       if (draft.tires.same) draft.tires.rear = Object.assign({}, draft.tires.front);
@@ -398,7 +420,7 @@
         id: 's' + Date.now().toString(36), name, date: today(), draft: d,
         values: JSON.parse(JSON.stringify(S.result.values)), stock: S.result.stock,
         why: S.result.why, notes: S.result.notes, pressure: S.result.pressure, history: [],
-        tags: [optName('place', d.place), optName('ground', d.ground), optName('pace', d.pace), D.INNER[d.inner]].filter(Boolean)
+        tags: D.TERRAIN.flatMap((st) => ids(d[st.key]).map((id) => (findO(st.key, id) || {}).name)).concat(D.INNER[d.inner]).filter(Boolean)
       };
       saved.unshift(s); saveAll();
       S.viewId = s.id; S.editing = false; S.result = null;
@@ -442,12 +464,20 @@
     if (!f) return;
     if (f === 'model') { setModel(el.value); saveDraft(); render(); }
     else if (f === 'year') { draft.year = Number(el.value); setModel(draft.model); saveDraft(); render(); }
-    else if (f === 'tire') { draft.tires[el.dataset.end].model = el.value; if (draft.tires.same) draft.tires.rear.model = el.value; saveDraft(); }
+    else if (f === 'tire') {
+      const tt = draft.tires[el.dataset.end]; tt.model = el.value; tt.comp = D.compoundOf(el.value);
+      if (draft.tires.same) draft.tires.rear = Object.assign({}, tt);
+      saveDraft(); render();
+    }
     else if (f === 'target') { S.sens.target = el.value; S.sens.last = null; render(); }
   });
   document.addEventListener('input', (ev) => {
     if (ev.target.id === 'cerca') { S.query = ev.target.value; const l = document.getElementById('list'); if (l) l.innerHTML = savedCards(); }
   });
+
+  // Blocca lo zoom con il doppio tocco anche dove il browser ignora le impostazioni
+  document.addEventListener('dblclick', (e) => e.preventDefault(), { passive: false });
+  document.addEventListener('gesturestart', (e) => e.preventDefault(), { passive: false });
 
   // ---- Avvio --------------------------------------------------------------------------
   try { history.replaceState({ s: 'home' }, ''); } catch (e) { /* anteprima */ }
