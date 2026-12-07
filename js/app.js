@@ -59,6 +59,7 @@
   const ic = (d, w) => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="' + (w || 2) + '" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + d + '"/></svg>';
   const I = {
     back: ic('M15 5l-7 7 7 7', 2.4),
+    home: ic('M3 11l9-8 9 8M5 9.5V21h5v-6h4v6h5V9.5', 2.2),
     bookmark: ic('M6 3h12v18l-6-4-6 4z'),
     plus: ic('M12 7v10M7 12h10M12 2a10 10 0 1 0 0 20 10 10 0 1 0 0-20'),
     sliders: ic('M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6'),
@@ -72,8 +73,9 @@
 
   const header = (title, kicker) =>
     '<div class="top"><button class="icon-btn" data-a="back" aria-label="Indietro">' + I.back + '</button>' +
-    '<div class="titles">' + (kicker ? '<div class="kicker">' + esc(kicker) + '</div>' : '') + '<h1>' + esc(title) + '</h1></div>' +
-    (S.brand ? '<span class="brandchip">' + esc(S.brand) + '</span>' : '') + '</div>';
+    '<div class="topmid">' + (S.brand ? '<span class="brandchip">' + esc(S.brand) + '</span>' : '') + '</div>' +
+    '<button class="icon-btn" data-a="home" aria-label="Torna alla home">' + I.home + '</button></div>' +
+    '<div class="titles">' + (kicker ? '<div class="kicker">' + esc(kicker) + '</div>' : '') + '<h1>' + esc(title) + '</h1></div>';
   const progress = (n) => '<div class="progress" aria-label="Passo ' + n + ' di 4">' + [1, 2, 3, 4].map((i) => '<i class="' + (i <= n ? 'on' : '') + '"></i>').join('') + '</div>';
 
   // ---- Schermate ------------------------------------------------------------------
@@ -390,13 +392,33 @@
   // ---- Disegno e navigazione ------------------------------------------------------------
   function render() {
     app.innerHTML = (V[S.screen] || V.home)() + sheetHtml();
+    fitText();
   }
+  // Rimpicciolisce il testo che non entra nel suo riquadro (parole lunghe, schermi stretti, caratteri grandi)
+  function fitText() {
+    const over = (el) => el.scrollWidth > el.clientWidth + 1;
+    app.querySelectorAll('*').forEach((el) => {
+      if (el.closest('svg') || /^(INPUT|SELECT|OPTION|TEXTAREA)$/.test(el.tagName)) return;
+      let txt = false;
+      for (const n of el.childNodes) if (n.nodeType === 3 && n.textContent.trim()) { txt = true; break; }
+      if (!txt) return;
+      el.style.fontSize = '';
+      const box = el.clientWidth > 0 ? el : el.parentElement;
+      if (!box || !over(box)) return;
+      let fs = parseFloat(getComputedStyle(el).fontSize); const min = fs * 0.6;
+      while (over(box) && fs > min) { fs -= 0.5; el.style.fontSize = fs + 'px'; }
+    });
+  }
+  let fitT;
+  window.addEventListener('resize', () => { clearTimeout(fitT); fitT = setTimeout(fitText, 150); });
+  let depth = 0;   // schermate aperte sopra la home (per il tasto home e il tasto indietro del telefono)
   function go(screen) {
     S.screen = screen; S.sheet = null;
-    try { history.pushState({ s: screen }, ''); } catch (e) { /* anteprima */ }
+    try { history.pushState({ s: screen }, ''); depth++; } catch (e) { /* anteprima */ }
     render(); window.scrollTo(0, 0);
   }
   window.addEventListener('popstate', (e) => {
+    depth = Math.max(0, depth - 1);
     if (S.sheet) { S.sheet = null; }
     S.screen = (e.state && e.state.s) || 'home';
     render(); window.scrollTo(0, 0);
@@ -434,6 +456,12 @@
       if (history.state && history.state.s && history.length > 1 && S.screen !== 'home') history.back(); else go('home');
     },
     go: (el) => go(el.dataset.v),
+    home: () => {
+      if (S.screen === 'home') return;
+      S.tEdit = false; S.sheet = null;
+      if (depth > 0) { const n = depth; depth = 0; try { history.go(-n); return; } catch (e) { /* anteprima */ } }
+      go('home');
+    },
     new: () => { S.viewId = null; S.editing = false; go('moto'); },
     brand: (el) => { draft.brand = el.dataset.v; try { localStorage.setItem('ps.brand', draft.brand); } catch (e) {} setModel(null); saveDraft(); render(); },
     sheet: (el) => { S.sheet = el.dataset.v; render(); },
