@@ -1,11 +1,11 @@
 /* Perfect Setting – funzionamento offline.
  * Ad ogni nuova versione dell'app cambia VERSION: i telefoni scaricano i file aggiornati.
  */
-const VERSION = 'ps-v1.6.1';
+const VERSION = 'ps-v1.6.3';
 const FILES = [
   './', 'index.html', 'manifest.webmanifest', 'css/styles.css',
   'js/data.js', 'js/engine.js', 'js/app.js',
-  'icons/icon-192-v3.png', 'icons/icon-512-v3.png', 'icons/maskable-512-v3.png', 'icons/apple-touch-icon-v3.png',
+  'icons/icon-192-v5.png', 'icons/icon-512-v5.png', 'icons/maskable-512-v5.png', 'icons/apple-touch-icon-v5.png',
   'fonts/barlow-condensed-latin-700-normal.woff2', 'fonts/barlow-condensed-latin-800-normal.woff2',
   'fonts/inter-latin-400-normal.woff2', 'fonts/inter-latin-500-normal.woff2',
   'fonts/inter-latin-600-normal.woff2', 'fonts/inter-latin-700-normal.woff2'
