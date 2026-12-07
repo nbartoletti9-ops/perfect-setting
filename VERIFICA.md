@@ -67,3 +67,13 @@ Pressione di serie indicata dai costruttori: KTM 300 EXC 1,0/1,0 bar; Sherco SEF
   - con camera d'aria e aderenza bassa la pressione delle gomme scende un po'.
   
   Anche questa è una regola pratica.
+
+## Aggiornamento v1.3.2
+
+- **Dove › Motorally** (percorso lungo, veloce e guidato, con roadbook):
+  - compressione della forcella e alte velocità del mono un po' più chiuse per i colpi in velocità;
+  - SAG +3 mm per la stabilità;
+  - pressione delle gomme più alta con la camera d'aria.
+  
+  È una regola pratica.
+- **Fondo › Fresato** (molta aderenza, tipico delle piste da cross): compressione un po' più chiusa davanti e dietro, perché con tanto grip la moto si siede di più. È una regola pratica.
