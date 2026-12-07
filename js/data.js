@@ -206,6 +206,7 @@
       { id: 'veloce', name: 'Veloce e aperto', d: 'M4 24h24M8 16h16M10 32h14M30 12l12 12-12 12', fx: { fc: -2, sl: -1, sh: -1 } },
       { id: 'misto', name: 'Misto', d: 'M4 36c8 0 8-24 16-24s8 24 16 24 6-12 8-12', fx: {} },
       { id: 'tecnico', name: 'Lento e tecnico', d: 'M8 42h28c6 0 6-10 0-10H14c-6 0-6-10 0-10h20c6 0 6-10 0-10H10', fx: { fc: 2, sl: 2, sr: -1 } },
+      { id: 'bucato', name: 'Bucato senza salti', sub: 'Buche in serie, niente salti', d: 'M2 34c3-6 6-6 9 0s6 6 9 0 6-6 9 0 6 6 9 0 6-6 10 0M2 42h44', fx: { fc: 1, sl: 1, fr: 1, sr: 1 } },
       { id: 'salti', name: 'Salti e buche', d: 'M2 36c4-10 8-10 12 0s8 10 12 0 8-10 12 0 6-6 10-6', fx: { fc: -2, sl: -2, sh: -2, fr: 1, sr: 1 } }
     ] }
   ];
