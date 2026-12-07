@@ -85,3 +85,12 @@ Pressione di serie indicata dai costruttori: KTM 300 EXC 1,0/1,0 bar; Sherco SEF
   - estensione più veloce, perché la moto non si "impacchi" sulle buche in serie, come indica il manuale Honda per chi va a fondo corsa dopo una serie di buche.
   
   Gli scarti in click sono una regola pratica.
+
+## Aggiornamento v1.4
+
+- **Sfilamento forcella**: viene indicato in mm **rispetto alla posizione di serie**, perché i manuali KTM non danno un valore in mm. KTM fissa la posizione standard con la 2ª scanalatura (dall'alto) a filo del bordo superiore della piastra superiore (manuali KTM 350 EXC-F e 450 SX-F 2025).
+  - Più sfilato: sterzo più rapido, per fettucciato, tecnico e hard enduro.
+  - Meno sfilato: più stabilità, per motorally, linea, sabbia, veloce e canali.
+  - Gli scarti in mm (massimo ±5) sono una regola pratica.
+- **Nuove sensazioni anteriori**: "Gira male negli stretti" (sfila gli steli) e "Instabile in velocità, lo sterzo sbacchetta" (li fa rientrare).
+- **Altro modello…**: per i modelli non ancora in elenco si inserisce il nome, si scelgono forcella e mono e si copiano i click dal libretto.
