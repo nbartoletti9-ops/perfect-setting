@@ -94,3 +94,9 @@ Pressione di serie indicata dai costruttori: KTM 300 EXC 1,0/1,0 bar; Sherco SEF
   - Gli scarti in mm (massimo ±5) sono una regola pratica.
 - **Nuove sensazioni anteriori**: "Gira male negli stretti" (sfila gli steli) e "Instabile in velocità, lo sterzo sbacchetta" (li fa rientrare).
 - **Altro modello…**: per i modelli non ancora in elenco si inserisce il nome, si scelgono forcella e mono e si copiano i click dal libretto.
+
+## Aggiornamento v1.5
+
+- **Terreno guidato**: le domande arrivano una alla volta, con l'indicatore "Domanda X di 4".
+  - "Indietro" riporta alla domanda precedente.
+  - Le scelte si cambiano solo dal riepilogo finale: tocchi la voce, la modifichi e torni direttamente al riepilogo.
