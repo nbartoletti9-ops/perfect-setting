@@ -125,6 +125,27 @@
     gasgasEc24: { years: [2024, 2026], fork: 'wp-xplor-48', shock: 'wp-xact-link' }
   };
   const twin = (g) => Object.assign({}, g, { partial: true });
+  // ---- Molle di serie (K in N/mm) ------------------------------------------------
+  // f/s = forcella/mono: k = rigidezza di serie, step = differenza tra una molla e la successiva
+  // (nei manuali ogni gradino corrisponde a una fascia di ~10 kg di peso pilota), ok = dato dal costruttore.
+  // Le molle Beta sono indicate in kg/mm dal costruttore e qui convertite in N/mm (× 9,81).
+  const SP = (fk, fstep, sk, sstep, src, okF, okS) => ({
+    fork: fk == null ? null : { k: fk, step: fstep, ok: okF !== false },
+    shock: { k: sk, step: sstep, ok: okS !== false }, src });
+  const W = (g, sp) => Object.assign({}, g, { sp });
+  const SPS = {
+    ktmExc2t: SP(4.4, 0.2, 69, 3, 'Manuale KTM 2025: mono 66/69/72 N/mm per 65-75/75-85/85-95 kg (forcella: valore non dal manuale)', false, true),
+    ktmExc4t: SP(4.6, 0.2, 72, 3, 'Manuale KTM 350 EXC-F 2025: forcella 4,4/4,6/4,8 e mono 69/72/75 N/mm per 65-75/75-85/85-95 kg'),
+    ktmSxf: SP(null, 0, 45, 3, 'Manuale KTM 450 SX-F 2025: mono 42/45/48 N/mm per 65-75/75-85/85-95 kg (forcella ad aria)'),
+    beta2t2324: SP(4.1, 0.2, 51, 2, 'Beta 2023-24 Standard: forcella 0,42 kg/mm, mono 5,2 kg/mm'),
+    beta4t2324: SP(4.7, 0.2, 53, 2, 'Beta 2023-24 4T: forcella 0,48 kg/mm, mono 5,4 kg/mm'),
+    beta2t25: SP(8.2, 0.4, 51, 2, 'Beta 2025 RR X-Pro 2T: forcella monomolla 0,84 kg/mm, mono 5,2 kg/mm'),
+    beta4t25: SP(9.4, 0.4, 53, 2, 'Beta 2025 RR X-Pro 4T: forcella monomolla 0,96 kg/mm, mono 5,4 kg/mm'),
+    betaRace25: SP(4.4, 0.2, 52, 2, 'Beta 2025 RR Race (KYB): forcella 0,45 kg/mm, mono 5,3 kg/mm'),
+    betaRx300: SP(4.3, 0.2, 52, 2, 'Beta 2025 RX 300: forcella 0,44 kg/mm, mono 5,3 kg/mm'),
+    betaRx450: SP(4.9, 0.2, 54, 2, 'Beta 2025 RX 450: forcella 0,50 kg/mm, mono 5,5 kg/mm'),
+    shercoSef24: SP(4.2, 0.2, 48, 2, 'Manuale Sherco SEF 2024: forcella 4,0/4,2/4,4 e mono 46/48/50 N/mm per 65-75/75-85/85-95 kg')
+  };
   // Stessa piattaforma negli anni successivi (costruttore: cambiano solo le grafiche)
   const sameAs = (g, years, note) => Object.assign({}, g, { years, partial: true, src: g.src + ' – ' + note });
   const exc2627 = sameAs(G.ktmExc, [2026, 2027], 'gamma 2026-2027 con stessa ciclistica e sospensioni');
@@ -136,11 +157,11 @@
   const m = (name, fork, shock, type, gens) => ({ name, fork, shock, type, gens: gens || [] });
   const BRANDS = {
     KTM: { color: '#FF7A1A', models: [
-      m('300 EXC', 'wp-xplor-48', 'wp-xplor-pds', 'enduro', [G.ktmExc, exc2627]), m('250 EXC', 'wp-xplor-48', 'wp-xplor-pds', 'enduro', [G.ktmExc, exc2627]),
-      m('350 EXC-F', 'wp-xplor-48', 'wp-xplor-pds', 'enduro', [G.ktmExc, exc2627]), m('250 EXC-F', 'wp-xplor-48', 'wp-xplor-pds', 'enduro', [twin(G.ktmExc), exc2627]),
-      m('450 EXC-F', 'wp-xplor-48', 'wp-xplor-pds', 'enduro', [twin(G.ktmExc), exc2627]), m('500 EXC-F', 'wp-xplor-48', 'wp-xplor-pds', 'enduro', [twin(G.ktmExc), exc2627]),
-      m('450 SX-F', 'wp-xact-48', 'wp-xact-link', 'cross', [G.ktmSxf, sxf2627]), m('450 SX-F Factory Ed.', 'wp-xact-48', 'wp-xact-link', 'cross', [G.ktmSxfFe27]),
-      m('250 SX-F', 'wp-xact-48', 'wp-xact-link', 'cross', [twin(G.ktmSxf), sxf2627]), m('125 SX', 'wp-xact-48', 'wp-xact-link', 'cross') ] },
+      m('300 EXC', 'wp-xplor-48', 'wp-xplor-pds', 'enduro', [W(G.ktmExc, SPS.ktmExc2t), W(exc2627, SPS.ktmExc2t)]), m('250 EXC', 'wp-xplor-48', 'wp-xplor-pds', 'enduro', [W(G.ktmExc, SPS.ktmExc2t), W(exc2627, SPS.ktmExc2t)]),
+      m('350 EXC-F', 'wp-xplor-48', 'wp-xplor-pds', 'enduro', [W(G.ktmExc, SPS.ktmExc4t), W(exc2627, SPS.ktmExc4t)]), m('250 EXC-F', 'wp-xplor-48', 'wp-xplor-pds', 'enduro', [W(twin(G.ktmExc), SPS.ktmExc4t), W(exc2627, SPS.ktmExc4t)]),
+      m('450 EXC-F', 'wp-xplor-48', 'wp-xplor-pds', 'enduro', [W(twin(G.ktmExc), SPS.ktmExc4t), W(exc2627, SPS.ktmExc4t)]), m('500 EXC-F', 'wp-xplor-48', 'wp-xplor-pds', 'enduro', [W(twin(G.ktmExc), SPS.ktmExc4t), W(exc2627, SPS.ktmExc4t)]),
+      m('450 SX-F', 'wp-xact-48', 'wp-xact-link', 'cross', [W(G.ktmSxf, SPS.ktmSxf), W(sxf2627, SPS.ktmSxf)]), m('450 SX-F Factory Ed.', 'wp-xact-48', 'wp-xact-link', 'cross', [G.ktmSxfFe27]),
+      m('250 SX-F', 'wp-xact-48', 'wp-xact-link', 'cross', [W(twin(G.ktmSxf), SPS.ktmSxf), W(sxf2627, SPS.ktmSxf)]), m('125 SX', 'wp-xact-48', 'wp-xact-link', 'cross') ] },
     Husqvarna: { color: '#5AA9FF', models: [
       m('TE 300', 'wp-xplor-48', 'wp-xact-link', 'enduro', [G.husq24]), m('TE 250', 'wp-xplor-48', 'wp-xact-link', 'enduro', [G.husq24]),
       m('FE 250', 'wp-xplor-48', 'wp-xact-link', 'enduro', [G.husq24]), m('FE 350', 'wp-xplor-48', 'wp-xact-link', 'enduro', [G.husq24]),
@@ -151,13 +172,13 @@
       m('EC 350F', 'wp-xplor-48', 'wp-xact-link', 'enduro', [G.gasgasEc24]), m('MC 250F', 'wp-xact-48', 'wp-xact-link', 'cross'),
       m('MC 450F', 'wp-xact-48', 'wp-xact-link', 'cross') ] },
     Beta: { color: '#FF6B5E', models: [
-      m('RR 300', 'zf-48', 'zf', 'enduro', [G.betaZf25, G.betaZf2324]), m('RR 250', 'zf-48', 'zf', 'enduro', [G.betaZf25, G.betaZf2324]),
-      m('RR 350', 'zf-48', 'zf', 'enduro', [G.betaZf25, G.betaZf2324]), m('RR 390', 'zf-48', 'zf', 'enduro', [G.betaZf25, G.betaZf2324]),
-      m('RR 430', 'zf-48', 'zf', 'enduro', [G.betaZf25, G.betaZf2324]), m('RR 480', 'zf-48', 'zf', 'enduro', [G.betaZf25, G.betaZf2324]),
-      m('RR 300 Race', 'kyb-48', 'kyb', 'enduro', [G.betaRace25]), m('RX 300', 'kyb-48', 'kyb', 'cross', [G.betaRx300]),
-      m('RX 450', 'kyb-48', 'kyb', 'cross', [G.betaRx450]) ] },
+      m('RR 300', 'zf-48', 'zf', 'enduro', [W(G.betaZf25, SPS.beta2t25), W(G.betaZf2324, SPS.beta2t2324)]), m('RR 250', 'zf-48', 'zf', 'enduro', [W(G.betaZf25, SPS.beta2t25), W(G.betaZf2324, SPS.beta2t2324)]),
+      m('RR 350', 'zf-48', 'zf', 'enduro', [W(G.betaZf25, SPS.beta4t25), W(G.betaZf2324, SPS.beta4t2324)]), m('RR 390', 'zf-48', 'zf', 'enduro', [W(G.betaZf25, SPS.beta4t25), W(G.betaZf2324, SPS.beta4t2324)]),
+      m('RR 430', 'zf-48', 'zf', 'enduro', [W(G.betaZf25, SPS.beta4t25), W(G.betaZf2324, SPS.beta4t2324)]), m('RR 480', 'zf-48', 'zf', 'enduro', [W(G.betaZf25, SPS.beta4t25), W(G.betaZf2324, SPS.beta4t2324)]),
+      m('RR 300 Race', 'kyb-48', 'kyb', 'enduro', [W(G.betaRace25, SPS.betaRace25)]), m('RX 300', 'kyb-48', 'kyb', 'cross', [W(G.betaRx300, SPS.betaRx300)]),
+      m('RX 450', 'kyb-48', 'kyb', 'cross', [W(G.betaRx450, SPS.betaRx450)]) ] },
     Sherco: { color: '#4F9BFF', models: [
-      m('300 SEF Factory', 'kyb-48', 'kyb', 'enduro', [G.shercoSef24]), m('250 SEF Factory', 'kyb-48', 'kyb', 'enduro', [G.shercoSef24]),
+      m('300 SEF Factory', 'kyb-48', 'kyb', 'enduro', [W(G.shercoSef24, SPS.shercoSef24)]), m('250 SEF Factory', 'kyb-48', 'kyb', 'enduro', [W(G.shercoSef24, SPS.shercoSef24)]),
       m('300 SE Factory', 'kyb-48', 'kyb', 'enduro'), m('250 SE Factory', 'kyb-48', 'kyb', 'enduro'), m('450 SEF Factory', 'kyb-48', 'kyb', 'enduro') ] },
     TM: { color: '#33B8FF', models: [
       m('EN 300', 'kyb-48', 'tm', 'enduro'), m('EN 250 Fi', 'kyb-48', 'tm', 'enduro'),
@@ -297,5 +318,5 @@
     ]
   };
 
-  window.PS_DATA = { ADJ, FORKS, SHOCKS, SHOCK_ADJ, BRANDS, YEARS, TIRES, WEAR, INNER, LEVELS, TERRAIN, SYMPTOMS, KG_RANGE: [75, 85], bikeInfo, COMPOUNDS, compoundOf, FH_NOTE, MAKERS, DB_DATE: 'dicembre 2026', APP_VERSION: '1.5.3' };
+  window.PS_DATA = { ADJ, FORKS, SHOCKS, SHOCK_ADJ, BRANDS, YEARS, TIRES, WEAR, INNER, LEVELS, TERRAIN, SYMPTOMS, KG_RANGE: [75, 85], bikeInfo, COMPOUNDS, compoundOf, FH_NOTE, MAKERS, DB_DATE: 'dicembre 2026', APP_VERSION: '1.6' };
 })();

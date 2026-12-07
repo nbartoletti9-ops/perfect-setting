@@ -38,6 +38,29 @@
   }
   const stockKey = (d) => [d.brand, d.model, d.year, d.fork, d.shock].join('|');
 
+  /** Molla montata (forcella o mono) e classificazione rispetto a quella di serie.
+   *  steps: 0 = standard, +1 = un gradino più dura (~10 kg in più di peso), −1 = più morbida. */
+  function springFor(draft, end) {
+    const fork = D.FORKS[draft.fork] || D.FORKS['custom-fork'];
+    if (end === 'fork' && fork.adj.includes('air')) return { air: true };
+    const info = D.bikeInfo(draft.brand, draft.model, draft.year);
+    const gen = info && info.gen;
+    const same = gen && gen.sp && gen.fork === draft.fork && gen.shock === draft.shock;
+    let base = same ? gen.sp[end] : null;
+    if (!base) base = end === 'fork' ? { k: 4.4, step: 0.2, ok: false } : { k: 50, step: 2, ok: false };
+    const ok = base.ok && !(gen && gen.partial);
+    const set = draft.springs && draft.springs[end];
+    const k = set != null ? set : base.k;
+    const steps = Math.round((k - base.k) / base.step);
+    return { k, k0: base.k, step: base.step, steps, ok, src: same ? gen.sp.src : null, custom: set != null };
+  }
+  function springLabel(steps) {
+    if (!steps) return 'Standard';
+    const n = Math.abs(steps);
+    return (steps > 0 ? 'Più dura' : 'Più morbida') + ' (' + (steps > 0 ? '+' : '−') + n + ')';
+  }
+
+
   const ids = (v) => (Array.isArray(v) ? v : v ? [v] : []);
 
   function findOpt(stepKey, id) {
@@ -59,20 +82,31 @@
       if (any && reason) why.push(reason);
     };
 
-    // Peso pilota: le molle di serie sono tarate per un intervallo (es. KTM/Sherco 75-85 kg)
+    // Peso pilota: le molle di serie sono tarate per un intervallo (es. KTM/Sherco 75-85 kg).
+    // Ogni gradino di molla più dura sposta l'intervallo di ~10 kg (tabelle dei costruttori).
     const [lo, hi] = stock.kg;
     const kg = draft.kg || lo;
-    const diff = kg < lo ? kg - lo : kg > hi ? kg - hi : 0;
-    const st = diff / 5;
-    if (diff !== 0) {
-      add(isAir
-        ? { fa: 0.1 * st, fr: -st * 0.5, sl: -st, sr: -st * 0.5, sh: -st * 0.5 }
-        : { fc: -st, fr: -st * 0.5, sl: -st, sr: -st * 0.5, sh: -st * 0.5 },
-        'Peso ' + kg + ' kg: fuori dall’intervallo ' + lo + '-' + hi + ' kg per cui sono tarate le molle');
-    }
-    if (diff > 10) notes.push('Sei oltre ' + hi + ' kg: il costruttore prescrive molle più dure' + (isAir ? ' (o più aria in forcella)' : '') + '. Le regolazioni compensano solo in parte.');
-    else if (diff < -10) notes.push('Sei sotto ' + lo + ' kg: il costruttore prescrive molle più morbide. Le regolazioni compensano solo in parte.');
-    else if (diff !== 0) notes.push('Piccola differenza di peso: il costruttore indica di compensarla con il precarico molla (SAG).');
+    const spF = springFor(draft, 'fork'), spS = springFor(draft, 'shock');
+    const out = (w) => (w < lo ? w - lo : w > hi ? w - hi : 0);
+    const diff = out(kg);
+    const diffF = spF.air ? diff : out(kg - 10 * spF.steps);
+    const diffS = out(kg - 10 * spS.steps);
+    const stF = diffF / 5, stS = diffS / 5;
+    if (diffF !== 0) add(isAir ? { fa: 0.1 * stF, fr: -stF * 0.5 } : { fc: -stF, fr: -stF * 0.5 },
+      'Forcella: peso ' + kg + ' kg ' + (diffF > 0 ? 'oltre' : 'sotto') + ' la fascia della molla montata');
+    if (diffS !== 0) add({ sl: -stS, sr: -stS * 0.5, sh: -stS * 0.5 },
+      'Mono: peso ' + kg + ' kg ' + (diffS > 0 ? 'oltre' : 'sotto') + ' la fascia della molla montata');
+    const adviseSpring = (end, sp, d) => {
+      if (Math.abs(d) <= 5 || sp.air) return;
+      const s2 = Math.round(d / 10);
+      const k2 = Number((sp.k + s2 * sp.step).toFixed(2));
+      notes.push((end === 'fork' ? 'Forcella' : 'Mono') + ': per ' + kg + ' kg serve una molla ' + (s2 > 0 ? 'più dura' : 'più morbida') +
+        ' (circa ' + String(k2).replace('.', ',') + ' N/mm, ' + springLabel(sp.steps + s2).toLowerCase() + ' rispetto alla serie). Le regolazioni compensano solo in parte.');
+    };
+    adviseSpring('fork', spF, diffF);
+    adviseSpring('shock', spS, diffS);
+    if (spF.air && Math.abs(diff) > 10) notes.push('Forcella ad aria: adegua la pressione al tuo peso, come indicato sopra.');
+    else if ((diffF !== 0 && Math.abs(diffF) <= 5) || (diffS !== 0 && Math.abs(diffS) <= 5)) notes.push('Piccola differenza di peso: il costruttore indica di compensarla con il precarico molla (SAG).');
     if (stock.status === 'none') notes.unshift('I click di serie di questa moto/anno NON sono verificati su un manuale: inseriscili dal libretto in Moto › Valori di serie, poi ricalcola.');
     else if (stock.status === 'partial') notes.unshift('Click di serie presi da un modello o anno gemello (' + stock.src + '): confrontali con il tuo libretto.');
 
@@ -153,7 +187,7 @@
       notes.push('Regola il precarico della molla del mono fino a ottenere un SAG in sella di ' + val.shock.sag + ' mm.');
     }
 
-    return { values: val, stock, isAir, why, notes, pressure };
+    return { values: val, stock, isAir, why, notes, pressure, springs: { fork: spF, shock: spS } };
   }
 
   /** Pressione gomme consigliata (solo con camera d'aria). */
@@ -193,5 +227,5 @@
     return { values: next, change: { end, key, dir, n, from, to, atLimit: to === from } };
   }
 
-  window.PS_ENGINE = { compute, correct, stockFor, stockKey, shockAdj };
+  window.PS_ENGINE = { compute, correct, stockFor, stockKey, shockAdj, springFor, springLabel };
 })();

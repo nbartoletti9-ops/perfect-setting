@@ -14,7 +14,7 @@
     return {
       brand: 'KTM', model: i.model.name, year: 2025, fork: i.fork, shock: i.shock,
       tires: { same: false, front: { model: D.TIRES[0], wear: 0 }, rear: { model: D.TIRES[3], wear: 0 } },
-      inner: 0, mousseWear: 1, kg: 80, level: 1, place: null, ground: [], grip: null, pace: null
+      inner: 0, mousseWear: 1, kg: 80, level: 1, place: null, ground: [], grip: null, pace: null, springs: { fork: null, shock: null }
     };
   }
   let draft = Object.assign(defaultDraft(), load('ps.draft', {}));
@@ -22,6 +22,7 @@
   const SH = (id) => D.SHOCKS[id] || D.SHOCKS['custom-shock'];
   if (!D.BRANDS[draft.brand]) draft = defaultDraft();
   if (!Array.isArray(draft.ground)) draft.ground = draft.ground ? [draft.ground] : [];
+  if (!draft.springs) draft.springs = { fork: null, shock: null };
   if (!FK(draft.fork) || !SH(draft.shock)) { const i = D.bikeInfo(draft.brand, draft.model, draft.year); draft.model = i.model.name; draft.fork = i.fork; draft.shock = i.shock; }
   let saved = load('ps.saved', []);
   let overrides = load('ps.overrides', {});
@@ -113,7 +114,9 @@
         '<div class="hint" style="margin-top:-6px">Scegli qui sotto forcella e mono e inserisci i click di serie dal libretto.</div>' : '') +
       '<div class="card"><div class="row"><div class="label fill">Sospensioni</div>' + statusBadge(st.status) + '</div>' +
         '<div class="row">' + I.fork + '<div class="fill"><div class="small">Forcella</div><b>' + esc(FK(draft.fork).name) + '</b></div><button class="btn" data-a="sheet" data-v="fork">Cambia</button></div>' +
+        springRow('fork') +
         '<div class="row">' + I.shock + '<div class="fill"><div class="small">Mono</div><b>' + esc(SH(draft.shock).name) + '</b></div><button class="btn" data-a="sheet" data-v="shock">Cambia</button></div>' +
+        springRow('shock') +
         '<button class="btn" data-a="sheet" data-v="stock">Valori di serie (click dal libretto)</button>' +
         '<div class="hint">' + statusText(st) + '</div></div>' +
       '<div class="grow"></div><button class="cta" data-a="go" data-v="gomme">Avanti · Pneumatici</button></div>';
@@ -181,6 +184,15 @@
     return '<div class="screen">' + header('Terreno', 'Passo 4 di 4') + progress(4) + crumbs + body + '</div>';
   };
 
+  const kTxt = (k) => num(Number(k.toFixed(2))) + ' N/mm';
+  function springClass(steps) { return !steps ? '' : steps > 0 ? ' hard' : ' soft'; }
+  function springRow(end) {
+    const sp = E.springFor(draft, end);
+    if (sp.air) return '<div class="small" style="margin:-4px 0 0 40px">Forcella ad aria: niente molla, si regola la pressione.</div>';
+    return '<button class="spring" data-a="sheet" data-v="spring-' + end + '"><span class="small">Molla</span> <b>' + kTxt(sp.k) + '</b>' +
+      '<span class="badge' + springClass(sp.steps) + '">' + E.springLabel(sp.steps) + '</span><span class="small" style="margin-left:auto">Cambia ›</span></button>';
+  }
+
   function statusBadge(status) {
     if (status === 'ok') return '<span class="badge soft">Verificato sul manuale</span>';
     if (status === 'partial') return '<span class="badge hard">Da confermare</span>';
@@ -201,6 +213,11 @@
     if (key === 'sag' || key === 'height') return '<span class="badge">' + txt + '</span>';
     const soft = key === 'air' ? delta < 0 : delta > 0;
     return '<span class="badge ' + (soft ? 'soft' : 'hard') + '">' + txt + '</span>';
+  }
+
+  function springTxt(d, end) {
+    const sp = E.springFor(Object.assign({ springs: {} }, d), end);
+    return sp.air ? ' · aria' : ' · molla ' + kTxt(sp.k) + ' (' + E.springLabel(sp.steps).toLowerCase() + ')';
   }
 
   function resultData() {
@@ -241,8 +258,8 @@
         '<input id="nome" class="field fill" maxlength="40" value="' + esc(suggestName(r.d)) + '">' +
         '<button class="cta" style="min-height:56px;font-size:22px;padding:0 18px" data-a="save">Salva</button></div></div>';
     return '<div class="screen" style="gap:12px">' + header(r.saved ? r.saved.name : 'Il tuo setting', kicker) +
-      '<div class="card" style="gap:6px"><div><div class="group-title">FORCELLA</div><div class="small">' + esc(FK(r.d.fork).name) + '</div></div>' + rows('fork', forkAdj.filter((k) => r.values.fork[k] !== undefined)) + '</div>' +
-      '<div class="card" style="gap:6px"><div><div class="group-title">MONO</div><div class="small">' + esc(SH(r.d.shock).name) + '</div></div>' + rows('shock', E.shockAdj(r.d.shock).filter((k) => r.values.shock[k] !== undefined)) + '</div>' +
+      '<div class="card" style="gap:6px"><div><div class="group-title">FORCELLA</div><div class="small">' + esc(FK(r.d.fork).name) + springTxt(r.d, 'fork') + '</div></div>' + rows('fork', forkAdj.filter((k) => r.values.fork[k] !== undefined)) + '</div>' +
+      '<div class="card" style="gap:6px"><div><div class="group-title">MONO</div><div class="small">' + esc(SH(r.d.shock).name) + springTxt(r.d, 'shock') + '</div></div>' + rows('shock', E.shockAdj(r.d.shock).filter((k) => r.values.shock[k] !== undefined)) + '</div>' +
       press +
       '<div class="small">Click contati da tutto chiuso (senso orario). Badge = scarto dal setting di serie: <b style="color:var(--soft)">verde più aperto/morbido</b>, <b style="color:var(--hard)">arancio più chiuso/duro</b>.</div>' +
       '<button class="btn" data-a="edit">' + (S.editing ? 'Fine ritocchi' : 'Ritocca a mano') + '</button>' +
@@ -330,6 +347,29 @@
       inner = '<h2>' + (k === 'fork' ? 'Forcella' : 'Mono') + '</h2>' +
         '<div class="hint">Componenti di serie, Pro e after-market. Per quelli non di serie inserisci poi i click di partenza dal foglio del preparatore o del costruttore.</div>' +
         D.MAKERS.map((mk) => { const idsM = Object.keys(src).filter((id) => src[id].maker === mk); return idsM.length ? '<div class="label" style="margin-top:6px">' + esc(mk) + '</div><div class="stack">' + idsM.map(item).join('') + '</div>' : ''; }).join('');
+    } else if (k === 'spring-fork' || k === 'spring-shock') {
+      const end = k === 'spring-fork' ? 'fork' : 'shock';
+      const sp = E.springFor(draft, end);
+      const st = E.stockFor(draft, overrides);
+      const [lo, hi] = st.kg;
+      const out = draft.kg < lo ? draft.kg - lo : draft.kg > hi ? draft.kg - hi : 0;
+      const rec = Math.round(out / 10);
+      const opts = [-3, -2, -1, 0, 1, 2, 3].map((i) => {
+        const kk = Number((sp.k0 + i * sp.step).toFixed(2));
+        const on = Math.abs(kk - sp.k) < 0.001;
+        return '<button class="opt wide' + (on ? ' on' : '') + '" style="min-height:58px" data-a="pickSpring" data-end="' + end + '" data-v="' + kk + '">' +
+          '<span class="t" style="font-size:16px">' + kTxt(kk) + ' · ' + E.springLabel(i) + (i === 0 ? ' – di serie' : '') + '</span>' +
+          '<span class="d">Pilota ' + (lo + 10 * i) + '–' + (hi + 10 * i) + ' kg' + (i === rec ? ' · <b>consigliata per i tuoi ' + draft.kg + ' kg</b>' : '') + '</span></button>';
+      }).join('');
+      inner = '<h2>Molla ' + (end === 'fork' ? 'forcella' : 'mono') + '</h2>' +
+        '<div class="hint">' + (sp.ok ? 'Molla di serie: ' + esc(sp.src || '') + '.' : 'Molla di serie non verificata su un manuale: controlla il K stampato sulla molla o sul libretto.') +
+        ' Ogni gradino corrisponde a circa 10 kg di peso del pilota.</div>' +
+        '<div class="stack">' + opts + '</div>' +
+        '<div class="label" style="margin-top:6px">Altro valore (K stampato sulla molla)</div>' +
+        '<div class="vrow"><button class="step" data-a="springStep" data-end="' + end + '" data-v="-1" aria-label="Diminuisci">−</button>' +
+        '<div class="v" style="flex:1;text-align:center">' + num(sp.k) + '<small> N/mm</small></div>' +
+        '<button class="step" data-a="springStep" data-end="' + end + '" data-v="1" aria-label="Aumenta">+</button></div>' +
+        '<div class="small" style="text-align:center">' + E.springLabel(sp.steps) + ' rispetto alla serie</div>';
     } else if (k === 'stock') {
       const st = E.stockFor(draft, overrides);
       const r = (end, key) => { const m = D.ADJ[key]; return '<div class="vrow"><div class="n">' + (end === 'fork' ? 'Forc. ' : 'Mono ') + (key === 'sag' ? m.label : m.label.toLowerCase()) + '</div>' +
@@ -371,6 +411,7 @@
   }
 
   function setModel(name) {
+    draft.springs = { fork: null, shock: null };
     if (name === '__altro') { draft.model = 'Nuovo modello'; draft.fork = 'custom-fork'; draft.shock = 'custom-shock'; return; }
     const info = D.bikeInfo(draft.brand, name || D.BRANDS[draft.brand].models[0].name, draft.year);
     draft.model = info.model.name; draft.fork = info.fork; draft.shock = info.shock;
@@ -397,7 +438,12 @@
     brand: (el) => { draft.brand = el.dataset.v; try { localStorage.setItem('ps.brand', draft.brand); } catch (e) {} setModel(null); saveDraft(); render(); },
     sheet: (el) => { S.sheet = el.dataset.v; render(); },
     closeSheet: (el, ev) => { if (el.classList.contains('sheet-bg') && ev.target !== el) return; S.sheet = null; render(); },
-    pickSusp: (el) => { draft[el.dataset.k] = el.dataset.v; saveDraft(); S.sheet = null; render(); },
+    pickSusp: (el) => { draft[el.dataset.k] = el.dataset.v; if (!draft.springs) draft.springs = {}; draft.springs[el.dataset.k] = null; saveDraft(); S.sheet = null; render(); },
+    pickSpring: (el) => { const end = el.dataset.end; const sp = E.springFor(draft, end); const k = Number(el.dataset.v);
+      draft.springs[end] = Math.abs(k - sp.k0) < 0.001 ? null : k; saveDraft(); S.sheet = null; render(); },
+    springStep: (el) => { const end = el.dataset.end; const sp = E.springFor(draft, end);
+      const k = Math.max(0.5, Number((sp.k + Number(el.dataset.v) * (sp.step / 2)).toFixed(2)));
+      draft.springs[end] = Math.abs(k - sp.k0) < 0.001 ? null : k; saveDraft(); render(); },
     stk: (el) => { const { end, k } = el.dataset; editOverride((o) => { o[end][k] = bump(o[end][k], k, Number(el.dataset.v)); }); render(); },
     stkReset: () => { delete overrides[E.stockKey(draft)]; store('ps.overrides', overrides); render(); },
     same: () => { draft.tires.same = !draft.tires.same; saveDraft(); render(); },
