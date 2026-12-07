@@ -119,3 +119,11 @@ Nella scelta di forcella e mono l'elenco è diviso per marca. Il componente mont
 - **Altri**: Andreani (cartuccia MHS), Reiger, TM, Marzocchi, e "Altro / revisionato".
 
 Per i componenti non di serie non esiste un valore "standard" unico, perché dipende dalla taratura del preparatore. L'app li segna come "Non verificato" e chiede di inserire i click di partenza.
+
+## Aggiornamento v1.5.3
+
+- **Terreno › Velocità** (quinta domanda: bassa, media, alta):
+  - velocità bassa: compressione un po' più aperta e forcella più sfilata (+1 mm) per essere più agili;
+  - velocità alta: compressione più sostenuta, alte velocità del mono più chiuse, SAG +2 mm e forcella meno sfilata (−2 mm) per avere più stabilità.
+  
+  È una regola pratica.
