@@ -146,6 +146,7 @@
     if (sAdj.includes('hscc')) setv('shock', 'hscc', round(fx.sh, 1)); // registro a click (es. ZF)
     else setv('shock', 'hsc', round(fx.sh, 1) * 0.25);               // registro a giri
     setv('shock', 'reb', fx.sr);
+    if (sAdj.includes('txn')) setv('shock', 'txn', 0); // registro TXN: si parte dal valore di serie
     setv('shock', 'sag', round(fx.sag, 1));
 
     if (val.shock.sag !== stock.shock.sag || diff !== 0) {

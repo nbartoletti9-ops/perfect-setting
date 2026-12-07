@@ -322,8 +322,14 @@
     let inner = '';
     if (k === 'fork' || k === 'shock') {
       const src = k === 'fork' ? D.FORKS : D.SHOCKS;
-      inner = '<h2>' + (k === 'fork' ? 'Forcella' : 'Mono') + '</h2><div class="stack">' + Object.keys(src).map((id) =>
-        '<button class="opt wide' + (draft[k] === id ? ' on' : '') + '" style="min-height:52px" data-a="pickSusp" data-k="' + k + '" data-v="' + id + '"><span class="t" style="font-size:16px">' + esc(src[id].name) + '</span></button>').join('') + '</div>';
+      const oem = D.bikeInfo(draft.brand, draft.model, draft.year);
+      const oemId = oem && oem[k];
+      const item = (id) => '<button class="opt wide' + (draft[k] === id ? ' on' : '') + '" style="min-height:52px" data-a="pickSusp" data-k="' + k + '" data-v="' + id + '">' +
+        '<span class="t" style="font-size:16px">' + esc(src[id].name) + '</span>' +
+        (id === oemId ? '<span class="d"><b>Di serie sulla tua moto</b></span>' : src[id].note ? '<span class="d">' + esc(src[id].note) + '</span>' : '') + '</button>';
+      inner = '<h2>' + (k === 'fork' ? 'Forcella' : 'Mono') + '</h2>' +
+        '<div class="hint">Componenti di serie, Pro e after-market. Per quelli non di serie inserisci poi i click di partenza dal foglio del preparatore o del costruttore.</div>' +
+        D.MAKERS.map((mk) => { const idsM = Object.keys(src).filter((id) => src[id].maker === mk); return idsM.length ? '<div class="label" style="margin-top:6px">' + esc(mk) + '</div><div class="stack">' + idsM.map(item).join('') + '</div>' : ''; }).join('');
     } else if (k === 'stock') {
       const st = E.stockFor(draft, overrides);
       const r = (end, key) => { const m = D.ADJ[key]; return '<div class="vrow"><div class="n">' + (end === 'fork' ? 'Forc. ' : 'Mono ') + (key === 'sag' ? m.label : m.label.toLowerCase()) + '</div>' +
@@ -337,7 +343,8 @@
       inner = '<h2>Eliminare il setting?</h2><div class="hint">“' + esc(curSaved() ? curSaved().name : '') + '” verrà cancellato da questo telefono.</div>' +
         '<button class="btn danger" style="min-height:52px" data-a="delete">Elimina definitivamente</button>';
     }
-    return '<div class="sheet-bg" data-a="closeSheet"><div class="sheet" role="dialog" aria-modal="true">' + inner + '<button class="cta sec" style="font-size:20px;min-height:56px" data-a="closeSheet">Chiudi</button></div></div>';
+    return '<div class="sheet-bg" data-a="closeSheet"><div class="sheet" role="dialog" aria-modal="true">' +
+      '<button class="icon-btn sheet-x" data-a="closeSheet" aria-label="Chiudi">✕</button>' + inner + '<button class="cta sec" style="font-size:20px;min-height:56px" data-a="closeSheet">Chiudi</button></div></div>';
   }
 
   // ---- Disegno e navigazione ------------------------------------------------------------
@@ -389,7 +396,7 @@
     new: () => { S.viewId = null; S.editing = false; go('moto'); },
     brand: (el) => { draft.brand = el.dataset.v; try { localStorage.setItem('ps.brand', draft.brand); } catch (e) {} setModel(null); saveDraft(); render(); },
     sheet: (el) => { S.sheet = el.dataset.v; render(); },
-    closeSheet: (el, ev) => { if (ev.target !== el) return; S.sheet = null; render(); },
+    closeSheet: (el, ev) => { if (el.classList.contains('sheet-bg') && ev.target !== el) return; S.sheet = null; render(); },
     pickSusp: (el) => { draft[el.dataset.k] = el.dataset.v; saveDraft(); S.sheet = null; render(); },
     stk: (el) => { const { end, k } = el.dataset; editOverride((o) => { o[end][k] = bump(o[end][k], k, Number(el.dataset.v)); }); render(); },
     stkReset: () => { delete overrides[E.stockKey(draft)]; store('ps.overrides', overrides); render(); },

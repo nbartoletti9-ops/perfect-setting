@@ -21,23 +21,46 @@
     sag:   { label: 'SAG in sella',          unit: 'mm',    step: 1,    min: 90,  max: 120 },
     // Sfilamento degli steli sopra la piastra superiore, in mm RISPETTO ALLA POSIZIONE DI SERIE
     // (+ = steli più sfilati: anteriore più basso, sterzo più rapido; − = più stabilità)
-    height: { label: 'Sfilamento forcella',  unit: 'mm',    step: 1,    min: -5,  max: 10, rel: true }
+    height: { label: 'Sfilamento forcella',  unit: 'mm',    step: 1,    min: -5,  max: 10, rel: true },
+    txn:    { label: 'Registro TXN (Supertrax)', unit: 'click', step: 1, min: 0, max: 30 }
   };
 
   // ---- Forcelle ---------------------------------------------------------------
   // "stock" = valori generici usati SOLO quando il modello/anno non è verificato.
+  // maker = marca del componente (per raggruppare la lista); note = descrizione breve
+  const fk = (maker, name, adj, stock, note) => ({ maker, name, adj, stock, note });
   const FORKS = {
-    'wp-xact-48-cc': { name: 'WP XACT 48 a molla (closed cartridge)', adj: ['comp', 'reb'], stock: { comp: 15, reb: 17 } },
-    'wp-xplor-48':   { name: 'WP XPLOR 48 (open cartridge)', adj: ['comp', 'reb'],        stock: { comp: 15, reb: 15 } },
-    'wp-xact-48':    { name: 'WP XACT 48 ad aria',           adj: ['comp', 'reb', 'air'], stock: { comp: 12, reb: 12, air: 10.4 } },
-    'kyb-48':        { name: 'KYB 48 a molla',               adj: ['comp', 'reb'],        stock: { comp: 12, reb: 12 } },
-    'kyb-48-sss':    { name: 'KYB 48 SSS',                   adj: ['comp', 'reb'],        stock: { comp: 12, reb: 12 } },
-    'showa-49':      { name: 'Showa 49 a molla',             adj: ['comp', 'reb'],        stock: { comp: 10, reb: 10 } },
-    'zf-48':         { name: 'Sachs ZF 48',                  adj: ['comp', 'reb'],        stock: { comp: 10, reb: 10 } },
-    'zf-48-shc':     { name: 'Sachs ZF 48 SHC',              adj: ['comp', 'reb'],        stock: { comp: 11, reb: 11 } },
-    'marzocchi-48':  { name: 'Marzocchi 48',                 adj: ['comp', 'reb'],        stock: { comp: 12, reb: 12 } },
-    'ohlins-ttx':    { name: 'Öhlins TTX',                   adj: ['comp', 'reb'],        stock: { comp: 10, reb: 10 } },
-    'custom-fork':   { name: 'Altra / revisionata',          adj: ['comp', 'reb'],        stock: { comp: 12, reb: 12 } }
+    // WP – di serie
+    'wp-xact-48-cc': fk('WP', 'WP XACT 48 a molla (closed cartridge)', ['comp', 'reb'], { comp: 15, reb: 17 }, 'Di serie KTM/Husqvarna enduro dal 2024'),
+    'wp-xplor-48':   fk('WP', 'WP XPLOR 48 (open cartridge)', ['comp', 'reb'], { comp: 15, reb: 15 }, 'Di serie GasGas EC e KTM/Husqvarna enduro fino al 2023'),
+    'wp-xact-48':    fk('WP', 'WP XACT 48 AER ad aria', ['comp', 'reb', 'air'], { comp: 12, reb: 12, air: 10.4 }, 'Di serie sulle cross KTM/Husqvarna/GasGas'),
+    // WP Pro Components
+    'wp-xact-pro-7548':  fk('WP', 'WP XACT PRO 7548 Cone Valve (molla)', ['comp', 'reb'], { comp: 12, reb: 12 }, 'Pro Components, cross/enduro'),
+    'wp-xplor-pro-7548': fk('WP', 'WP XPLOR PRO 7548 Cone Valve (molla)', ['comp', 'reb'], { comp: 12, reb: 12 }, 'Pro Components enduro'),
+    'wp-xact-pro-7448':  fk('WP', 'WP XACT PRO 7448 Cone Valve AER (aria)', ['comp', 'reb', 'air'], { comp: 12, reb: 12, air: 10.4 }, 'Pro Components cross'),
+    'wp-xplor-pro-6500': fk('WP', 'WP XPLOR PRO 6500 Cartridge', ['comp', 'reb'], { comp: 15, reb: 15 }, 'Kit cartuccia chiusa per XPLOR'),
+    // Dal Soggio
+    'ds-sphere':  fk('Dal Soggio', 'Dal Soggio Sphere (cartuccia idraulica)', ['comp', 'reb'], { comp: 12, reb: 12 }, 'Kit cartuccia chiusa'),
+    'ds-xp-one':  fk('Dal Soggio', 'Dal Soggio XP-One (kit per XPLOR)', ['comp', 'reb'], { comp: 12, reb: 12 }, 'Kit per forcelle WP XPLOR'),
+    'ds-fsr48':   fk('Dal Soggio', 'Dal Soggio FSR-48 (forcella completa)', ['comp', 'reb'], { comp: 12, reb: 12 }, 'Forcella completa'),
+    // KYB
+    'kyb-48':      fk('KYB', 'KYB 48 a molla', ['comp', 'reb'], { comp: 12, reb: 12 }, 'Di serie Beta Race, Sherco, TM, Fantic'),
+    'kyb-48-sss':  fk('KYB', 'KYB 48 SSS', ['comp', 'reb'], { comp: 12, reb: 12 }, 'Di serie Yamaha e Fantic'),
+    'kyb-a-kit':   fk('KYB', 'KYB A-Kit 48', ['comp', 'reb'], { comp: 12, reb: 12 }, 'Kit da gara'),
+    // Showa
+    'showa-49':      fk('Showa', 'Showa 49 a molla', ['comp', 'reb'], { comp: 10, reb: 10 }, 'Di serie Honda e Kawasaki'),
+    'showa-a-kit':   fk('Showa', 'Showa A-Kit 49', ['comp', 'reb'], { comp: 10, reb: 10 }, 'Kit da gara'),
+    'showa-sff-air': fk('Showa', 'Showa SFF-Air TAC (aria)', ['comp', 'reb', 'air'], { comp: 10, reb: 10, air: 11 }, 'Forcella ad aria (Honda/Kawasaki 2015-2016)'),
+    // Sachs ZF
+    'zf-48':     fk('Sachs ZF', 'Sachs ZF 48', ['comp', 'reb'], { comp: 10, reb: 10 }, 'Di serie Beta RR 2023-24'),
+    'zf-48-shc': fk('Sachs ZF', 'Sachs ZF 48 SHC', ['comp', 'reb'], { comp: 11, reb: 11 }, 'Di serie Beta RR X-Pro dal 2025'),
+    // Öhlins
+    'ohlins-ttx':     fk('Öhlins', 'Öhlins RXF 48 (molla)', ['comp', 'reb'], { comp: 10, reb: 10 }, 'Forcella completa'),
+    'ohlins-rxf-air': fk('Öhlins', 'Öhlins RXF 48 Air', ['comp', 'reb', 'air'], { comp: 10, reb: 10, air: 10 }, 'Forcella completa ad aria'),
+    // Altri
+    'andreani-mhs': fk('Andreani', 'Andreani cartuccia MHS', ['comp', 'reb'], { comp: 12, reb: 12 }, 'Kit cartuccia per WP/KYB/Showa'),
+    'marzocchi-48': fk('Marzocchi', 'Marzocchi 48', ['comp', 'reb'], { comp: 12, reb: 12 }, ''),
+    'custom-fork':  fk('Altro', 'Altra / revisionata', ['comp', 'reb'], { comp: 12, reb: 12 }, 'Qualsiasi forcella non in elenco')
   };
 
   // Tutte le forcelle hanno anche lo sfilamento (0 = posizione di serie)
@@ -50,16 +73,30 @@
 
   // ---- Mono -----------------------------------------------------------------
   const SHOCK_ADJ = ['lsc', 'hsc', 'reb', 'sag'];
+  const sk = (maker, name, stock, note, adj) => (adj ? { maker, name, stock, note, adj } : { maker, name, stock, note });
+  const SUPERTRAX = ['lsc', 'hsc', 'reb', 'txn', 'sag'];
   const SHOCKS = {
-    'wp-xplor-pds':  { name: 'WP XPLOR PDS',          stock: { lsc: 15, hsc: 2,    reb: 15, sag: 110 } },
-    'wp-xact-link':  { name: 'WP XACT (leveraggio)',  stock: { lsc: 15, hsc: 1.5,  reb: 15, sag: 105 } },
-    'kyb':           { name: 'KYB',                   stock: { lsc: 12, hsc: 1.5,  reb: 12, sag: 103 } },
-    'showa':         { name: 'Showa',                 stock: { lsc: 12, hsc: 1.75, reb: 10, sag: 104 } },
-    'zf':            { name: 'Sachs ZF 46',           adj: ['lsc', 'hscc', 'reb', 'sag'], stock: { lsc: 21, hscc: 19, reb: 17, sag: 105 } },
-    'tm':            { name: 'TM',                    stock: { lsc: 12, hsc: 1.5,  reb: 12, sag: 105 } },
-    'ohlins-ttx-s':  { name: 'Öhlins TTX',            stock: { lsc: 12, hsc: 2,    reb: 12, sag: 105 } },
-    'custom-shock':  { name: 'Altro / revisionato',   stock: { lsc: 12, hsc: 2,    reb: 12, sag: 105 } }
+    // WP – di serie
+    'wp-xplor-pds':  sk('WP', 'WP XPLOR PDS', { lsc: 15, hsc: 2, reb: 15, sag: 110 }, 'Di serie KTM EXC (senza leveraggio)'),
+    'wp-xact-link':  sk('WP', 'WP XACT (leveraggio)', { lsc: 15, hsc: 1.5, reb: 15, sag: 105 }, 'Di serie Husqvarna, GasGas, KTM SX'),
+    // WP Pro Components (Trax / Supertrax: registro TXN per l'estensione alte/basse velocità)
+    'wp-xact-pro-8950':  sk('WP', 'WP XACT PRO 8950 Supertrax (leveraggio)', { lsc: 15, hsc: 1.5, reb: 15, txn: 0, sag: 105 }, 'Pro Components con registro TXN', SUPERTRAX),
+    'wp-xplor-pro-8950': sk('WP', 'WP XPLOR PRO 8950 Supertrax (enduro)', { lsc: 15, hsc: 2, reb: 15, txn: 0, sag: 105 }, 'Pro Components enduro con registro TXN', SUPERTRAX),
+    'wp-xplor-pro-8946': sk('WP', 'WP XPLOR PRO 8946 (PDS enduro)', { lsc: 15, hsc: 2, reb: 15, sag: 110 }, 'Pro Components per KTM EXC'),
+    'wp-trax':           sk('WP', 'WP Trax (factory)', { lsc: 15, hsc: 1.5, reb: 15, txn: 0, sag: 105 }, 'Mono con sistema Trax', SUPERTRAX),
+    // KYB / Showa
+    'kyb':                sk('KYB', 'KYB', { lsc: 12, hsc: 1.5, reb: 12, sag: 103 }, 'Di serie Beta Race, Sherco, Yamaha, Fantic'),
+    'kyb-a-kit-shock':    sk('KYB', 'KYB A-Kit', { lsc: 12, hsc: 1.5, reb: 12, sag: 103 }, 'Kit da gara'),
+    'showa':              sk('Showa', 'Showa', { lsc: 12, hsc: 1.75, reb: 10, sag: 104 }, 'Di serie Honda e Kawasaki'),
+    'showa-a-kit-shock':  sk('Showa', 'Showa A-Kit', { lsc: 12, hsc: 1.75, reb: 10, sag: 104 }, 'Kit da gara'),
+    // Altri
+    'zf':            sk('Sachs ZF', 'Sachs ZF 46', { lsc: 21, hscc: 19, reb: 17, sag: 105 }, 'Di serie Beta RR', ['lsc', 'hscc', 'reb', 'sag']),
+    'ohlins-ttx-s':  sk('Öhlins', 'Öhlins TTX 44', { lsc: 12, hsc: 2, reb: 12, sag: 105 }, 'Mono completo'),
+    'reiger':        sk('Reiger', 'Reiger (enduro/rally)', { lsc: 12, hsc: 2, reb: 12, sag: 105 }, 'Mono completo'),
+    'tm':            sk('TM', 'TM', { lsc: 12, hsc: 1.5, reb: 12, sag: 105 }, 'Di serie TM'),
+    'custom-shock':  sk('Altro', 'Altro / revisionato', { lsc: 12, hsc: 2, reb: 12, sag: 105 }, 'Qualsiasi mono non in elenco')
   };
+  const MAKERS = ['WP', 'Dal Soggio', 'KYB', 'Showa', 'Sachs ZF', 'Öhlins', 'Andreani', 'Reiger', 'TM', 'Marzocchi', 'Altro'];
 
   // ---- Valori di serie VERIFICATI sui documenti dei costruttori ----------------
   // years: anni modello coperti; fork/shock: sospensioni montate in quegli anni;
@@ -249,5 +286,5 @@
     ]
   };
 
-  window.PS_DATA = { ADJ, FORKS, SHOCKS, SHOCK_ADJ, BRANDS, YEARS, TIRES, WEAR, INNER, LEVELS, TERRAIN, SYMPTOMS, KG_RANGE: [75, 85], bikeInfo, COMPOUNDS, compoundOf, FH_NOTE, DB_DATE: 'dicembre 2026', APP_VERSION: '1.5' };
+  window.PS_DATA = { ADJ, FORKS, SHOCKS, SHOCK_ADJ, BRANDS, YEARS, TIRES, WEAR, INNER, LEVELS, TERRAIN, SYMPTOMS, KG_RANGE: [75, 85], bikeInfo, COMPOUNDS, compoundOf, FH_NOTE, MAKERS, DB_DATE: 'dicembre 2026', APP_VERSION: '1.5.1' };
 })();
