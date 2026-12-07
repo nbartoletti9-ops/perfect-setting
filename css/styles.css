@@ -160,3 +160,5 @@ ul.plain { margin: 0; padding-left: 18px; display: flex; flex-direction: column;
 .qdots i { width: 10px; height: 10px; border-radius: 5px; background: var(--line); }
 .qdots i.done { background: var(--accent); opacity: .5; }
 .qdots i.on { background: var(--accent); width: 26px; }
+.sheet { position: relative; }
+.sheet-x { position: sticky; top: 0; align-self: flex-end; margin-bottom: -56px; z-index: 2; font-size: 20px; color: var(--text); }
