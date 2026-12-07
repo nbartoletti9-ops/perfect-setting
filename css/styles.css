@@ -162,3 +162,4 @@ ul.plain { margin: 0; padding-left: 18px; display: flex; flex-direction: column;
 .qdots i.on { background: var(--accent); width: 26px; }
 .sheet { position: relative; }
 .sheet-x { position: sticky; top: 0; align-self: flex-end; margin-bottom: -56px; z-index: 2; font-size: 20px; color: var(--text); }
+.spring { display: flex; align-items: center; gap: 8px; margin: -4px 0 2px 40px; min-height: 40px; background: var(--card-2); border: 0; border-radius: 10px; padding: 6px 10px; text-align: left; font-size: 14px; }
