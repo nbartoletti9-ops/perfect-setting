@@ -1,7 +1,7 @@
 /* Perfect Setting – funzionamento offline.
  * Ad ogni nuova versione dell'app cambia VERSION: i telefoni scaricano i file aggiornati.
  */
-const VERSION = 'ps-v1.7.1';
+const VERSION = 'ps-v1.7.2';
 const FILES = [
   './', 'index.html', 'manifest.webmanifest', 'css/styles.css',
   'js/data.js', 'js/engine.js', 'js/app.js',
@@ -12,7 +12,7 @@ const FILES = [
 ];
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(VERSION).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(VERSION).then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (e) => {
@@ -29,7 +29,7 @@ self.addEventListener('fetch', (e) => {
   e.respondWith(
     caches.open(VERSION).then((cache) =>
       cache.match(e.request, { ignoreSearch: true }).then((hit) => {
-        const net = fetch(e.request)
+        const net = fetch(e.request, { cache: 'no-cache' })
           .then((res) => { if (res.ok) cache.put(e.request, res.clone()); return res; })
           .catch(() => hit || cache.match('index.html'));
         return hit || net;
