@@ -1,7 +1,7 @@
 /* Perfect Setting – funzionamento offline.
  * Ad ogni nuova versione dell'app cambia VERSION: i telefoni scaricano i file aggiornati.
  */
-const VERSION = 'ps-v1.7.2';
+const VERSION = 'ps-v1.8.0';
 const FILES = [
   './', 'index.html', 'manifest.webmanifest', 'css/styles.css',
   'js/data.js', 'js/engine.js', 'js/app.js',
