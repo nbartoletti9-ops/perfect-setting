@@ -348,5 +348,5 @@
   // Quanto? Poco / Un po' / Tanto
   const AMOUNTS = ['Poco', 'Un po’', 'Tanto'];
 
-  window.PS_DATA = { ADJ, FORKS, SHOCKS, SHOCK_ADJ, BRANDS, YEARS, TIRES, WEAR, INNER, LEVELS, TERRAIN, SYMPTOMS, AMOUNTS, KG_RANGE: [75, 85], bikeInfo, COMPOUNDS, compoundOf, FH_NOTE, MAKERS, DB_DATE: 'dicembre 2026', APP_VERSION: '1.7.2' };
+  window.PS_DATA = { ADJ, FORKS, SHOCKS, SHOCK_ADJ, BRANDS, YEARS, TIRES, WEAR, INNER, LEVELS, TERRAIN, SYMPTOMS, AMOUNTS, KG_RANGE: [75, 85], bikeInfo, COMPOUNDS, compoundOf, FH_NOTE, MAKERS, DB_DATE: 'dicembre 2026', APP_VERSION: '1.8.0' };
 })();

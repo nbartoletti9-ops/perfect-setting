@@ -28,8 +28,12 @@
   let overrides = load('ps.overrides', {});
   const saveDraft = () => store('ps.draft', draft);
   const saveAll = () => store('ps.saved', saved);
+  // Manutenzione: una scheda per moto (marca|modello|anno) con ore, interventi fatti e promemoria
+  let maint = load('ps.maint', { bikes: {} });
+  if (!maint || typeof maint.bikes !== 'object') maint = { bikes: {} };
+  const saveMaint = () => store('ps.maint', maint);
 
-  const S = { screen: 'home', tStep: 0, tEdit: false, result: null, viewId: null, editing: false, sens: { end: 0, sym: 0, amt: 1, target: null, last: null }, sheet: null, query: '' };
+  const S = { screen: 'home', tStep: 0, tEdit: false, result: null, viewId: null, editing: false, sens: { end: 0, sym: 0, amt: 1, target: null, last: null }, sheet: null, query: '', mBike: null, mEdit: null, mPrefill: null };
 
   // ---- Utilità ----------------------------------------------------------------
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -64,6 +68,7 @@
     plus: ic('M12 7v10M7 12h10M12 2a10 10 0 1 0 0 20 10 10 0 1 0 0-20'),
     sliders: ic('M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6'),
     search: ic('M11 4a7 7 0 1 0 0 14 7 7 0 1 0 0-14M20 20l-4-4', 2.2),
+    wrench: ic('M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z'),
     bike: '<svg viewBox="0 0 32 32" width="30" height="30" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="7" cy="22" r="5"/><circle cx="25" cy="22" r="5"/><path d="M7 22l6-9h7l5 9M13 13l-2-4h-3M20 13l2-5h3"/></svg>',
     fork: '<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M8 2v14M16 2v14M6 16h4M14 16h4M8 19v3M16 19v3"/></svg>',
     shock: '<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 2v4M8 6h8v4H8zM9 10l6 2-6 2 6 2-6 2M10 20h4v2h-4z"/></svg>'
@@ -95,6 +100,7 @@
       '<button class="tile outline" data-a="go" data-v="sensazioni"><span style="color:var(--accent)">' + I.sliders + '</span><span><span class="t">Cosa senti?</span><span class="d" style="display:block">Descrivi il comportamento, ti dico quanti click</span></span></button>' +
       '<button class="tile" data-a="go" data-v="salvati">' + I.bookmark + '<span><span class="t">I miei setting</span><span class="d" style="display:block">' +
         (saved.length ? saved.length + (saved.length === 1 ? ' salvato' : ' salvati') + ' · ultimo: “' + esc(last.name) + '”' : 'Nessun setting salvato') + '</span></span></button>' +
+      maintTile() +
       '<div class="grow"></div><div class="small" style="text-align:center">Valori indicativi: parti sempre dal setting di serie e verifica il SAG.<br>Database modelli: ' + D.DB_DATE + ' · app v' + D.APP_VERSION + '</div>' +
     '</div>';
   };
@@ -335,6 +341,166 @@
       '<div class="grow"></div><button class="cta" data-a="new">Nuovo setting</button></div>';
   };
 
+  // ---- Manutenzione ---------------------------------------------------------------
+  const MAINT_TYPES = ['Tagliando motore', 'Olio motore', 'Olio cambio', 'Filtro olio', 'Filtro aria', 'Candela', 'Pistone', 'Revisione forcella',
+    'Revisione mono', 'Catena e pignoni', 'Pastiglie freni', 'Liquido freni', 'Liquido radiatore', 'Cuscinetti', 'Gomme', 'Mousse'];
+  const pad = (n) => (n < 10 ? '0' : '') + n;
+  const isoOf = (d) => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+  const dateOf = (iso) => { const p = String(iso || '').split('-').map(Number); return p.length === 3 && p[0] ? new Date(p[0], p[1] - 1, p[2]) : null; };
+  const fmtDate = (iso) => { const d = dateOf(iso); return d ? d.toLocaleDateString('it-IT') : ''; };
+  const hTxt = (h) => num(Math.round(h * 10) / 10);
+  const parseNum = (s) => { const t = String(s == null ? '' : s).trim().replace(',', '.'); if (!t) return null; const v = Number(t); return isFinite(v) && v >= 0 ? v : NaN; };
+  const sameWhat = (a, b) => String(a).trim().toLowerCase() === String(b).trim().toLowerCase();
+  const bikeKey = (d) => d.brand + '|' + d.model + '|' + d.year;
+  const mKey = () => (S.mBike && maint.bikes[S.mBike] ? S.mBike : bikeKey(draft));
+  function mBike(create) {
+    const k = mKey();
+    if (maint.bikes[k]) return maint.bikes[k];
+    const b = { name: bikeName(draft) + ' · ' + draft.year, brand: draft.brand, hours: null, hoursDate: null, jobs: [], plans: [] };
+    if (create) maint.bikes[k] = b;
+    return b;
+  }
+  const mid = (p) => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+  // Ultimo intervento dello stesso tipo (per data, poi per ore)
+  function lastJob(b, what) {
+    return b.jobs.filter((j) => sameWhat(j.what, what))
+      .sort((x, y) => (y.date || '').localeCompare(x.date || '') || ((y.hours || 0) - (x.hours || 0)))[0] || null;
+  }
+  const LV = { none: 0, ok: 1, soon: 2, over: 3 };
+  // Stato di un promemoria: vale la scadenza (ore o mesi) che arriva prima
+  function planStatus(b, p) {
+    const j = lastJob(b, p.what);
+    if (!j) return { level: 'none', text: 'Mai registrato: tocca “Fatto” e segna quando l’hai fatto l’ultima volta', head: 'mai registrato', frac: 9 };
+    const parts = []; let frac = 9;
+    const add = (l, t) => parts.push({ l, t });
+    if (p.everyH) {
+      if (j.hours == null) add('none', 'mancano le ore dell’ultimo intervento');
+      else if (b.hours == null) add('none', 'scade a ' + hTxt(j.hours + p.everyH) + ' h: inserisci le ore della moto');
+      else {
+        const rem = j.hours + p.everyH - b.hours;
+        frac = Math.min(frac, rem / p.everyH);
+        if (rem <= 0) add('over', rem === 0 ? 'da fare ora (' + hTxt(j.hours + p.everyH) + ' h)' : 'scaduto da ' + hTxt(-rem) + ' h');
+        else add(rem <= Math.max(1, p.everyH * 0.2) ? 'soon' : 'ok', 'tra ' + hTxt(rem) + ' h (a ' + hTxt(j.hours + p.everyH) + ' h)');
+      }
+    }
+    if (p.everyM && j.date) {
+      const d0 = dateOf(j.date);
+      const due = new Date(d0.getFullYear(), d0.getMonth() + p.everyM, d0.getDate());
+      const t = new Date(); const t0 = new Date(t.getFullYear(), t.getMonth(), t.getDate());
+      const days = Math.round((due - t0) / 864e5);
+      frac = Math.min(frac, days / (p.everyM * 30.4));
+      if (days < 0) add('over', 'scaduto dal ' + due.toLocaleDateString('it-IT'));
+      else if (days === 0) add('over', 'scade oggi');
+      else add(days <= 14 ? 'soon' : 'ok', 'entro il ' + due.toLocaleDateString('it-IT'));
+    }
+    // La voce più urgente decide colore e titolo dell'avviso
+    const worst = parts.reduce((a, x) => (!a || LV[x.l] > LV[a.l] ? x : a), null) || { l: 'none', t: '' };
+    return { level: worst.l, text: parts.map((x) => x.t).join(' · '), head: worst.t, frac, last: j };
+  }
+  const planEvery = (p) => 'Ogni ' + [p.everyH ? hTxt(p.everyH) + ' h' : '', p.everyM ? p.everyM + (p.everyM === 1 ? ' mese' : ' mesi') : ''].filter(Boolean).join(' o ');
+  const sortedPlans = (b) => b.plans.map((p) => ({ p, st: planStatus(b, p) }))
+    .sort((x, y) => (LV[y.st.level] - LV[x.st.level]) || (x.st.frac - y.st.frac));
+  // Il promemoria più urgente fra tutte le moto (per la home e l'avviso all'apertura)
+  function maintAlert() {
+    let best = null; let nOver = 0;
+    Object.keys(maint.bikes).forEach((k) => {
+      const b = maint.bikes[k];
+      sortedPlans(b).forEach((x) => {
+        if (x.st.level === 'over') nOver++;
+        if (x.st.level !== 'over' && x.st.level !== 'soon') return;
+        if (!best || LV[x.st.level] > LV[best.st.level] || (x.st.level === best.st.level && x.st.frac < best.st.frac)) best = Object.assign({ bike: b, key: k }, x);
+      });
+    });
+    return best ? Object.assign(best, { nOver }) : null;
+  }
+  const lvClass = (l) => (l === 'over' ? ' over' : l === 'soon' ? ' soon' : '');
+
+  function maintTile() {
+    const a = maintAlert();
+    const b = maint.bikes[bikeKey(draft)];
+    let d;
+    if (a) d = '<b class="' + lvClass(a.st.level).trim() + '">' + (a.nOver > 1 ? a.nOver + ' interventi scaduti · ' : '') + esc(a.p.what) + ': ' + esc(a.st.head) + '</b>';
+    else if (b && b.plans.length) { const n = sortedPlans(b)[0]; d = n.st.level === 'none' ? b.plans.length + (b.plans.length === 1 ? ' promemoria' : ' promemoria') + ' · nessuno in scadenza' : 'Prossimo: ' + esc(n.p.what) + ' ' + esc(n.st.head); }
+    else d = 'Interventi fatti, ore moto e promemoria (es. tagliando ogni 15 ore)';
+    if (b && b.hours != null && !a) d += '<br>Moto a ' + hTxt(b.hours) + ' h';
+    return '<button class="tile' + (a ? lvClass(a.st.level) : '') + '" data-a="maint">' + I.wrench + '<span><span class="t">Manutenzione</span><span class="d" style="display:block">' + d + '</span></span></button>';
+  }
+
+  V.manutenzione = () => {
+    const b = mBike(false);
+    setAccent(b.brand || draft.brand);
+    const keys = Object.keys(maint.bikes);
+    if (!keys.includes(bikeKey(draft))) keys.unshift(bikeKey(draft));
+    const bikeSel = keys.length > 1
+      ? '<select class="field sm" aria-label="Moto" data-f="mbike">' + keys.map((k) => '<option value="' + esc(k) + '"' + (k === mKey() ? ' selected' : '') + '>' +
+        esc(maint.bikes[k] ? maint.bikes[k].name : bikeName(draft) + ' · ' + draft.year) + '</option>').join('') + '</select>' : '';
+    const hours = '<div class="card row" style="flex-direction:row;gap:14px"><div class="fill"><div class="label">Ore moto</div>' +
+      '<div class="hours">' + (b.hours == null ? '—' : hTxt(b.hours)) + '<small> h</small></div>' +
+      '<div class="small">' + (b.hoursDate ? 'Aggiornate il ' + fmtDate(b.hoursDate) : 'Leggi il contaore e inseriscile') + '</div></div>' +
+      '<button class="btn acc" style="min-height:52px" data-a="sheet" data-v="mHours">Aggiorna ore</button></div>';
+    const plans = sortedPlans(b);
+    const planList = plans.length ? plans.map(({ p, st }) =>
+      '<div class="card mplan' + lvClass(st.level) + '" style="gap:8px;padding:12px 16px"><div class="row" style="align-items:flex-start"><div class="fill"><b style="font-size:17px">' + esc(p.what) + '</b>' +
+        '<div class="small">' + planEvery(p) + (st.last ? ' · ultimo ' + fmtDate(st.last.date) + (st.last.hours != null ? ' a ' + hTxt(st.last.hours) + ' h' : '') : '') + '</div></div></div>' +
+        '<div class="mstat' + (st.level === 'none' ? ' none' : '') + '">' + esc(st.text) + '</div>' +
+        '<div class="grid2" style="gap:8px"><button class="btn acc" data-a="mDone" data-v="' + p.id + '">Fatto</button><button class="btn" data-a="mPlanEdit" data-v="' + p.id + '">Modifica</button></div></div>').join('')
+      : '<div class="hint">Nessun promemoria. Esempio: tagliando motore ogni 15 ore. Quando si avvicina la scadenza te lo dico qui e nella home.</div>';
+    const jobs = b.jobs.slice().sort((x, y) => (y.date || '').localeCompare(x.date || '') || ((y.hours || 0) - (x.hours || 0)));
+    const jobList = jobs.length ? '<div class="card" style="gap:0;padding:4px 0">' + jobs.map((j) =>
+      '<button class="jrow" data-a="mJobEdit" data-v="' + j.id + '"><span class="jd">' + fmtDate(j.date) + (j.hours != null ? '<br><b>' + hTxt(j.hours) + ' h</b>' : '') + '</span>' +
+        '<span class="fill"><b>' + esc(j.what) + '</b>' + (j.note ? '<br><span class="small">' + esc(j.note) + '</span>' : '') + '</span></button>').join('') + '</div>'
+      : '<div class="hint">Nessun intervento registrato.</div>';
+    return '<div class="screen" style="gap:12px">' + header('Manutenzione', b.name) + bikeSel + hours +
+      '<div class="row"><div class="label fill">Promemoria</div><button class="btn" data-a="mPlanNew">+ Aggiungi</button></div>' + planList +
+      '<div class="label" style="margin-top:6px">Interventi fatti</div>' + jobList +
+      '<div class="small">Gli avvisi compaiono quando apri l’app: aggiorna le ore dopo ogni uscita.</div>' +
+      '<div class="grow"></div><button class="cta" data-a="mJobNew">Registra intervento</button></div>';
+  };
+
+  const typeChips = (sel) => '<div class="chips">' + MAINT_TYPES.map((t) => '<button class="chip' + (sameWhat(t, sel || '') ? ' on' : '') + '" data-a="mPick" data-v="' + esc(t) + '">' + esc(t) + '</button>').join('') + '</div>';
+  function maintSheet(k) {
+    const b = mBike(false);
+    if (k === 'mHours') {
+      return '<h2>Ore moto</h2><div class="hint">Leggi il contaore della moto. Puoi anche aggiungere le ore dell’uscita di oggi.</div>' +
+        '<input id="m-hours" class="field big" inputmode="decimal" autocomplete="off" placeholder="es. 45,3" value="' + (b.hours == null ? '' : hTxt(b.hours)) + '">' +
+        '<div class="grid4">' + [0.5, 1, 2, 3].map((h) => '<button class="opt" data-a="mAddH" data-v="' + h + '">+' + num(h) + ' h</button>').join('') + '</div>' +
+        '<button class="cta" data-a="mSaveHours">Salva ore</button>';
+    }
+    if (k === 'mJob') {
+      const j = S.mEdit ? b.jobs.find((x) => x.id === S.mEdit) : null;
+      const v = j || Object.assign({ what: '', date: isoOf(new Date()), hours: b.hours, note: '' }, S.mPrefill || {});
+      return '<h2>' + (j ? 'Modifica intervento' : 'Registra intervento') + '</h2>' +
+        '<label class="label" for="m-what">Cosa hai fatto</label>' + typeChips(v.what) +
+        '<input id="m-what" class="field" maxlength="40" placeholder="Oppure scrivi tu…" value="' + esc(v.what) + '">' +
+        '<div class="grid2"><div class="stack" style="gap:4px"><label class="small" for="m-date">Data</label><input id="m-date" type="date" class="field" value="' + esc(v.date || '') + '"></div>' +
+        '<div class="stack" style="gap:4px"><label class="small" for="m-jh">Ore moto</label><input id="m-jh" class="field" inputmode="decimal" autocomplete="off" placeholder="es. 45,3" value="' + (v.hours == null ? '' : hTxt(v.hours)) + '"></div></div>' +
+        '<label class="small" for="m-note">Note (ricambi, olio usato, officina…)</label><input id="m-note" class="field" maxlength="80" value="' + esc(v.note || '') + '">' +
+        '<button class="cta" data-a="mSaveJob">Salva</button>' +
+        (j ? '<button class="btn danger" style="min-height:52px" data-a="mDelJob">Elimina intervento</button>' : '');
+    }
+    if (k === 'mPlan') {
+      const p = S.mEdit ? b.plans.find((x) => x.id === S.mEdit) : null;
+      const v = p || { what: '', everyH: 15, everyM: null };
+      return '<h2>' + (p ? 'Modifica promemoria' : 'Nuovo promemoria') + '</h2>' +
+        '<label class="label" for="m-what">Intervento</label>' + typeChips(v.what) +
+        '<input id="m-what" class="field" maxlength="40" placeholder="Oppure scrivi tu…" value="' + esc(v.what) + '">' +
+        '<div class="label">Ogni</div><div class="grid2">' +
+        '<label class="unit"><input id="m-eh" class="field" inputmode="decimal" autocomplete="off" value="' + (v.everyH ? hTxt(v.everyH) : '') + '"><span>ore</span></label>' +
+        '<label class="unit"><input id="m-em" class="field" inputmode="numeric" autocomplete="off" value="' + (v.everyM || '') + '"><span>mesi</span></label></div>' +
+        '<div class="hint">Puoi usare le ore, i mesi o tutti e due: vale la scadenza che arriva prima. Gli intervalli giusti sono sul libretto della tua moto.</div>' +
+        '<button class="cta" data-a="mSavePlan">Salva</button>' +
+        (p ? '<button class="btn danger" style="min-height:52px" data-a="mDelPlan">Elimina promemoria</button>' : '');
+    }
+    return '';
+  }
+  const val = (id) => { const el = document.getElementById(id); return el ? el.value : ''; };
+  // Avvisa quando un promemoria entra in scadenza dopo un cambio di ore o di interventi
+  function maintNotify(b, before) {
+    const now = sortedPlans(b).find((x) => LV[x.st.level] >= LV.soon && LV[x.st.level] > (before[x.p.id] || 0));
+    if (now) setTimeout(() => toast((now.st.level === 'over' ? '⚠ ' : '') + now.p.what + ': ' + now.st.head), 2700);
+  }
+  const levels = (b) => { const o = {}; b.plans.forEach((p) => { o[p.id] = LV[planStatus(b, p).level]; }); return o; };
+
   // ---- Finestre dal basso ---------------------------------------------------------
   function sheetHtml() {
     const k = S.sheet;
@@ -385,6 +551,8 @@
     } else if (k === 'del') {
       inner = '<h2>Eliminare il setting?</h2><div class="hint">“' + esc(curSaved() ? curSaved().name : '') + '” verrà cancellato da questo telefono.</div>' +
         '<button class="btn danger" style="min-height:52px" data-a="delete">Elimina definitivamente</button>';
+    } else if (k.charAt(0) === 'm') {
+      inner = maintSheet(k);
     }
     return '<div class="sheet-bg" data-a="closeSheet"><div class="sheet" role="dialog" aria-modal="true">' +
       '<button class="icon-btn sheet-x" data-a="closeSheet" aria-label="Chiudi">✕</button>' + inner + '<button class="cta sec" style="font-size:20px;min-height:56px" data-a="closeSheet">Chiudi</button></div></div>';
@@ -547,6 +715,68 @@
         saveAll();
       }
       S.sens.last = label; render(); toast(label);
+    },
+
+    // Manutenzione
+    maint: () => { S.mBike = null; go('manutenzione'); },
+    mPick: (el) => {   // sceglie un tipo di intervento senza ridisegnare (non perde quello già scritto)
+      const inp = document.getElementById('m-what'); if (inp) inp.value = el.dataset.v;
+      el.parentElement.querySelectorAll('.chip').forEach((c) => c.classList.toggle('on', c === el));
+    },
+    mAddH: (el) => {
+      const inp = document.getElementById('m-hours'); if (!inp) return;
+      const cur = parseNum(inp.value); const base = cur == null || isNaN(cur) ? (mBike(false).hours || 0) : cur;
+      inp.value = hTxt(base + Number(el.dataset.v));
+    },
+    mSaveHours: () => {
+      const h = parseNum(val('m-hours'));
+      if (h == null || isNaN(h)) { toast('Scrivi le ore, per esempio 45,3'); return; }
+      const b = mBike(true); const before = levels(b);
+      b.hours = Math.round(h * 10) / 10; b.hoursDate = isoOf(new Date());
+      saveMaint(); S.sheet = null; render(); toast('Ore moto: ' + hTxt(b.hours) + ' h'); maintNotify(b, before);
+    },
+    mJobNew: () => { S.mEdit = null; S.mPrefill = null; S.sheet = 'mJob'; render(); },
+    mJobEdit: (el) => { S.mEdit = el.dataset.v; S.mPrefill = null; S.sheet = 'mJob'; render(); },
+    mDone: (el) => {
+      const p = mBike(false).plans.find((x) => x.id === el.dataset.v); if (!p) return;
+      S.mEdit = null; S.mPrefill = { what: p.what }; S.sheet = 'mJob'; render();
+    },
+    mSaveJob: () => {
+      const what = val('m-what').trim();
+      const date = val('m-date') || isoOf(new Date());
+      const h = parseNum(val('m-jh'));
+      if (!what) { toast('Scegli o scrivi cosa hai fatto'); return; }
+      if (isNaN(h)) { toast('Ore non valide: scrivi per esempio 45,3'); return; }
+      const b = mBike(true); const before = levels(b);
+      const data = { what, date, hours: h == null ? null : Math.round(h * 10) / 10, note: val('m-note').trim() };
+      const j = S.mEdit ? b.jobs.find((x) => x.id === S.mEdit) : null;
+      if (j) Object.assign(j, data); else b.jobs.push(Object.assign({ id: mid('j') }, data));
+      if (data.hours != null && (b.hours == null || data.hours > b.hours)) { b.hours = data.hours; b.hoursDate = date > (b.hoursDate || '') ? date : b.hoursDate || date; }
+      saveMaint(); S.sheet = null; S.mEdit = null; S.mPrefill = null; render();
+      toast(j ? 'Intervento aggiornato' : '“' + what + '” registrato'); maintNotify(b, before);
+    },
+    mDelJob: () => {
+      const b = mBike(true); b.jobs = b.jobs.filter((x) => x.id !== S.mEdit);
+      saveMaint(); S.sheet = null; S.mEdit = null; render(); toast('Intervento eliminato');
+    },
+    mPlanNew: () => { S.mEdit = null; S.sheet = 'mPlan'; render(); },
+    mPlanEdit: (el) => { S.mEdit = el.dataset.v; S.sheet = 'mPlan'; render(); },
+    mSavePlan: () => {
+      const what = val('m-what').trim();
+      const h = parseNum(val('m-eh')); const m = parseNum(val('m-em'));
+      if (!what) { toast('Scegli o scrivi l’intervento'); return; }
+      if (isNaN(h) || isNaN(m) || (m != null && m !== Math.round(m))) { toast('Scrivi le ore e/o i mesi in numeri'); return; }
+      if (!h && !m) { toast('Indica ogni quante ore o ogni quanti mesi'); return; }
+      const b = mBike(true);
+      const data = { what, everyH: h ? Math.round(h * 10) / 10 : null, everyM: m || null };
+      const p = S.mEdit ? b.plans.find((x) => x.id === S.mEdit) : null;
+      if (p) Object.assign(p, data); else b.plans.push(Object.assign({ id: mid('p') }, data));
+      saveMaint(); S.sheet = null; S.mEdit = null; render();
+      toast(p ? 'Promemoria aggiornato' : 'Promemoria: ' + what + ' · ' + planEvery(data).toLowerCase());
+    },
+    mDelPlan: () => {
+      const b = mBike(true); b.plans = b.plans.filter((x) => x.id !== S.mEdit);
+      saveMaint(); S.sheet = null; S.mEdit = null; render(); toast('Promemoria eliminato');
     }
   };
 
@@ -569,6 +799,7 @@
       saveDraft(); render();
     }
     else if (f === 'target') { S.sens.target = el.value; S.sens.last = null; render(); }
+    else if (f === 'mbike') { S.mBike = el.value; render(); }
   });
   document.addEventListener('input', (ev) => {
     if (ev.target.id === 'cerca') { S.query = ev.target.value; const l = document.getElementById('list'); if (l) l.innerHTML = savedCards(); }
@@ -581,6 +812,15 @@
   // ---- Avvio --------------------------------------------------------------------------
   try { history.replaceState({ s: 'home' }, ''); } catch (e) { /* anteprima */ }
   render();
+
+  // Promemoria manutenzione: all'apertura, al massimo una volta al giorno per ciascun intervento in scadenza
+  (function maintReminder() {
+    const a = maintAlert(); if (!a) return;
+    const tag = isoOf(new Date()) + '|' + a.key + '|' + a.p.id + '|' + a.st.level;
+    if (load('ps.maintSeen', '') === tag) return;
+    store('ps.maintSeen', tag);
+    setTimeout(() => toast((a.st.level === 'over' ? '⚠ ' : '🔧 ') + a.p.what + ': ' + a.st.head), 600);
+  })();
 
   if ('serviceWorker' in navigator && location.protocol === 'https:') {
     // Quando arriva una versione nuova, ricarica una volta la pagina per mostrarla subito
