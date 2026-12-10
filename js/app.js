@@ -29,7 +29,7 @@
   const saveDraft = () => store('ps.draft', draft);
   const saveAll = () => store('ps.saved', saved);
 
-  const S = { screen: 'home', tStep: 0, tEdit: false, result: null, viewId: null, editing: false, sens: { end: 0, sym: 0, amt: 0, target: null, last: null }, sheet: null, query: '' };
+  const S = { screen: 'home', tStep: 0, tEdit: false, result: null, viewId: null, editing: false, sens: { end: 0, sym: 0, amt: 1, target: null, last: null }, sheet: null, query: '' };
 
   // ---- Utilità ----------------------------------------------------------------
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -208,12 +208,12 @@
     return 'Per questa moto/anno non ho trovato i click di serie su un manuale: tocca “Valori di serie” e copiali dal libretto, il calcolo parte da lì.';
   }
 
-  function badge(key, delta) {
+  function badge(key, delta, preDir) {
     if (Math.abs(delta) < 0.001) return '<span class="badge">=</span>';
     const sign = delta > 0 ? '+' : '−';
     const txt = sign + num(Math.abs(Number(delta.toFixed(2))));
     if (key === 'sag' || key === 'height') return '<span class="badge">' + txt + '</span>';
-    const soft = key === 'air' ? delta < 0 : delta > 0;
+    const soft = key === 'air' || (key === 'pre' && preDir !== 'out') ? delta < 0 : delta > 0;
     return '<span class="badge ' + (soft ? 'soft' : 'hard') + '">' + txt + '</span>';
   }
 
@@ -234,12 +234,12 @@
     if (!r) { S.screen = 'home'; return V.home(); }
     setAccent(r.d.brand);
     const rows = (end, keys) => keys.map((k) => {
-      const meta = D.ADJ[k];
+      const meta = Object.assign({}, D.ADJ[k], { label: E.label(r.d, end, k) });
       const v = r.values[end][k];
       const st = r.stock[end][k] || 0;
       const unit = meta.unit;
       const shown = meta.rel ? (v > 0 ? '+' : v < 0 ? '−' : '') + num(Math.abs(v)) : num(v);
-      return '<div class="vrow"><div class="n">' + meta.label + '</div>' + (S.editing || meta.rel ? '' : badge(k, v - st)) +
+      return '<div class="vrow"><div class="n">' + meta.label + '</div>' + (S.editing || meta.rel ? '' : badge(k, v - st, FK(r.d.fork).preDir)) +
         (S.editing ? '<button class="step" data-a="tw" data-end="' + end + '" data-k="' + k + '" data-v="-1" aria-label="Diminuisci ' + meta.label + '">−</button>' : '') +
         '<div class="v">' + shown + '<small> ' + unit + '</small></div>' +
         (S.editing ? '<button class="step" data-a="tw" data-end="' + end + '" data-k="' + k + '" data-v="1" aria-label="Aumenta ' + meta.label + '">+</button>' : '') + '</div>';
@@ -278,8 +278,8 @@
   }
 
   function sensTargets() {
-    const list = saved.map((s) => ({ id: s.id, name: s.name, brand: s.draft.brand, values: s.values }));
-    if (S.result && !S.viewId) list.unshift({ id: 'current', name: 'Setting appena calcolato (non salvato)', brand: draft.brand, values: S.result.values });
+    const list = saved.map((s) => ({ id: s.id, name: s.name, brand: s.draft.brand, values: s.values, draft: s.draft }));
+    if (S.result && !S.viewId) list.unshift({ id: 'current', name: 'Setting appena calcolato (non salvato)', brand: draft.brand, values: S.result.values, draft: draft });
     return list;
   }
 
@@ -295,20 +295,21 @@
     setAccent(tg.brand);
     const list = D.SYMPTOMS[S.sens.end ? 'rear' : 'front'];
     const sym = list[Math.min(S.sens.sym, list.length - 1)];
-    const pv = E.correct(tg.values, sym, S.sens.amt).change;
-    const meta = D.ADJ[pv.key];
+    const pv = E.correct(tg.values, sym, S.sens.amt, tg.draft).change;
     let dialN, dialU, verb, from;
     if (pv.key === 'height') { dialN = pv.n; dialU = 'mm'; verb = (pv.dir > 0 ? 'SFILA ' : 'RIENTRA ') + pv.n + ' MM'; from = 'steli da ' + (pv.from > 0 ? '+' : '') + pv.from + ' a ' + (pv.to > 0 ? '+' : '') + pv.to + ' mm rispetto alla posizione di serie'; }
     else if (pv.key === 'hsc') { dialN = pv.n + '/4'; dialU = 'giro'; verb = (pv.dir > 0 ? 'APRI ' : 'CHIUDI ') + (pv.n === 1 ? '¼' : '½') + ' DI GIRO'; from = 'da ' + num(pv.from) + ' a ' + num(pv.to) + ' giri da tutto chiuso'; }
+    else if (pv.key === 'air') { dialN = num(pv.n / 10); dialU = 'bar'; verb = (pv.soft > 0 ? 'TOGLI ' : 'AGGIUNGI ') + num(pv.n / 10) + ' BAR D’ARIA'; from = 'da ' + num(pv.from) + ' a ' + num(pv.to) + ' bar'; }
+    else if (pv.key === 'pre') { const fkx = FK(tg.draft.fork); dialN = pv.n; dialU = pv.n === 1 ? 'giro' : 'giri'; verb = (pv.soft > 0 ? 'TOGLI' : 'AGGIUNGI') + ' PRECARICO: ' + (pv.dir * (fkx.preDir === 'out' ? 1 : -1) > 0 ? 'SVITA ' : 'AVVITA ') + pv.n + (pv.n === 1 ? ' GIRO' : ' GIRI'); from = 'da ' + pv.from + ' a ' + pv.to + ' giri (' + (fkx.preNote || '') + '), su entrambi gli steli'; }
     else if (pv.key === 'sag') { dialN = pv.n; dialU = 'mm'; verb = (pv.dir > 0 ? 'AUMENTA' : 'RIDUCI') + ' SAG DI ' + pv.n + ' MM'; from = 'da ' + pv.from + ' a ' + pv.to + ' mm: ' + (pv.dir > 0 ? 'togli' : 'aggiungi') + ' precarico molla'; }
     else { dialN = pv.n; dialU = 'click'; verb = (pv.dir > 0 ? 'APRI ' : 'CHIUDI ') + pv.n + ' CLICK'; from = 'da ' + pv.from + ' a ' + pv.to + ' click da tutto chiuso'; }
     if (pv.atLimit) from = 'Il registro è già a fine corsa: serve una revisione o una molla diversa.';
-    const where = (pv.end === 'fork' ? 'Forcella · ' : 'Mono · ') + meta.label;
+    const where = (pv.end === 'fork' ? 'Forcella · ' : 'Mono · ') + E.label(tg.draft, pv.end, pv.key);
     return '<div class="screen" style="gap:12px">' + header('Cosa senti?') +
       '<select class="field sm" aria-label="Setting da correggere" data-f="target">' + targets.map((t) => '<option value="' + esc(t.id) + '"' + (t.id === S.sens.target ? ' selected' : '') + '>' + esc(t.name) + '</option>').join('') + '</select>' +
       '<div class="grid2">' + ['Anteriore', 'Posteriore'].map((n, i) => '<button class="opt' + (S.sens.end === i ? ' on' : '') + '" style="min-height:56px;font-family:var(--display);font-weight:800;font-size:22px" data-a="send" data-v="' + i + '">' + n + '</button>').join('') + '</div>' +
       '<div class="stack" style="gap:6px">' + list.map((x, i) => '<button class="opt sym' + (S.sens.sym === i ? ' on' : '') + '" data-a="ssym" data-v="' + i + '">' + esc(x[0]) + '</button>').join('') + '</div>' +
-      '<div class="row"><div class="label" style="width:84px">Quanto?</div>' + ['Un po’', 'Tanto'].map((n, i) => '<button class="opt fill' + (S.sens.amt === i ? ' on' : '') + '" style="min-height:48px" data-a="samt" data-v="' + i + '">' + n + '</button>').join('') + '</div>' +
+      '<div class="row"><div class="label" style="width:84px">Quanto?</div>' + D.AMOUNTS.map((n, i) => '<button class="opt fill' + (S.sens.amt === i ? ' on' : '') + '" style="min-height:48px" data-a="samt" data-v="' + i + '">' + n + '</button>').join('') + '</div>' +
       '<div class="fix"><div class="dial"><b>' + dialN + '</b><span>' + dialU + '</span></div><div class="fill"><div class="kicker">' + esc(where) + '</div><div class="verb">' + verb + '</div><div class="hint" style="color:#C9CED6">' + esc(from) + '</div></div></div>' +
       (S.sens.last ? '<div class="small">Ultima modifica: ' + esc(S.sens.last) + '</div>' : '') +
       '<button class="cta" data-a="apply"' + (pv.atLimit ? ' disabled' : '') + '>Applica e aggiorna</button></div>';
@@ -374,7 +375,7 @@
         '<div class="small" style="text-align:center">' + E.springLabel(sp.steps) + ' rispetto alla serie</div>';
     } else if (k === 'stock') {
       const st = E.stockFor(draft, overrides);
-      const r = (end, key) => { const m = D.ADJ[key]; return '<div class="vrow"><div class="n">' + (end === 'fork' ? 'Forc. ' : 'Mono ') + (key === 'sag' ? m.label : m.label.toLowerCase()) + '</div>' +
+      const r = (end, key) => { const m = D.ADJ[key]; const lb = E.label(draft, end, key); return '<div class="vrow"><div class="n">' + (end === 'fork' ? 'Forc. ' : 'Mono ') + (key === 'sag' ? lb : lb.toLowerCase()) + '</div>' +
         '<button class="step" data-a="stk" data-end="' + end + '" data-k="' + key + '" data-v="-1" aria-label="Diminuisci">−</button><div class="v">' + num(st[end][key]) + '<small> ' + m.unit + '</small></div>' +
         '<button class="step" data-a="stk" data-end="' + end + '" data-k="' + key + '" data-v="1" aria-label="Aumenta">+</button></div>'; };
       inner = '<h2>Valori di serie</h2><div class="hint">' + esc(bikeName(draft)) + ' ' + draft.year + ' – copia i valori dal libretto d’uso. Click contati da tutto chiuso.</div>' +
@@ -506,7 +507,7 @@
       const vals = s ? s.values : S.result.values;
       const from = vals[end][k];
       vals[end][k] = bump(from, k, dir);
-      if (s && vals[end][k] !== from) { s.history.push({ date: today(), text: 'Ritocco a mano: ' + (end === 'fork' ? 'forcella ' : 'mono ') + D.ADJ[k].label.toLowerCase() + ' ' + num(from) + ' → ' + num(vals[end][k]) }); saveAll(); }
+      if (s && vals[end][k] !== from) { s.history.push({ date: today(), text: 'Ritocco a mano: ' + (end === 'fork' ? 'forcella ' : 'mono ') + E.label(s.draft, end, k).toLowerCase() + ' ' + num(from) + ' → ' + num(vals[end][k]) }); saveAll(); }
       render();
     },
     save: () => {
@@ -535,14 +536,14 @@
       if (!tg) return;
       const list = D.SYMPTOMS[S.sens.end ? 'rear' : 'front'];
       const sym = list[S.sens.sym];
-      const res = E.correct(tg.values, sym, S.sens.amt);
+      const res = E.correct(tg.values, sym, S.sens.amt, tg.draft);
       const c = res.change;
-      const label = (c.end === 'fork' ? 'Forcella ' : 'Mono ') + D.ADJ[c.key].label.toLowerCase() + ': ' + num(c.from) + ' → ' + num(c.to);
+      const label = (c.end === 'fork' ? 'Forcella ' : 'Mono ') + E.label(tg.draft, c.end, c.key).toLowerCase() + ': ' + num(c.from) + ' → ' + num(c.to);
       if (tg.id === 'current') { S.result.values = res.values; }
       else {
         const s = saved.find((x) => x.id === tg.id);
         s.values = res.values;
-        s.history.push({ date: today(), text: sym[0] + ' (' + (S.sens.amt ? 'tanto' : 'un po’') + ') → ' + label });
+        s.history.push({ date: today(), text: sym[0] + ' (' + D.AMOUNTS[S.sens.amt].toLowerCase() + ') → ' + label });
         saveAll();
       }
       S.sens.last = label; render(); toast(label);

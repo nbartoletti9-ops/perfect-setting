@@ -22,21 +22,30 @@
     // Sfilamento degli steli sopra la piastra superiore, in mm RISPETTO ALLA POSIZIONE DI SERIE
     // (+ = steli più sfilati: anteriore più basso, sterzo più rapido; − = più stabilità)
     height: { label: 'Sfilamento forcella',  unit: 'mm',    step: 1,    min: -5,  max: 10, rel: true },
-    txn:    { label: 'Registro TXN (Supertrax)', unit: 'click', step: 1, min: 0, max: 30 }
+    // Precarico molla forcella (registro sul tappo). Il verso di conteggio dipende dalla forcella:
+    // preDir 'add' = giri aggiunti da tutto svitato (numero alto = più duro, es. WP XPLOR);
+    // preDir 'out' = giri svitati da tutto avvitato (numero alto = più morbido, es. Sachs ZF SHC).
+    pre:    { label: 'Precarico molla', unit: 'giri', step: 1, min: 0, max: 15 },
+    // Estensione alte velocità (WP Supertrax: registro TXN). Sui mono con questo registro
+    // "reb" diventa l'estensione basse velocità.
+    hsr:    { label: 'Est. alte velocità', unit: 'click', step: 1, min: 0, max: 30 }
   };
 
   // ---- Forcelle ---------------------------------------------------------------
   // "stock" = valori generici usati SOLO quando il modello/anno non è verificato.
   // maker = marca del componente (per raggruppare la lista); note = descrizione breve
-  const fk = (maker, name, adj, stock, note) => ({ maker, name, adj, stock, note });
+  const fk = (maker, name, adj, stock, note, x) => Object.assign({ maker, name, adj, stock, note }, x || {});
+  // Forcelle con registro del precarico molla
+  const PRE_ADD = { preDir: 'add', preNote: 'giri contati da tutto svitato (senso antiorario), poi avvita: più giri = più precarico' };
+  const PRE_OUT = { preDir: 'out', preNote: 'giri contati da tutto avvitato (senso orario), poi svita: più giri = meno precarico' };
   const FORKS = {
     // WP – di serie
     'wp-xact-48-cc': fk('WP', 'WP XACT 48 a molla (closed cartridge)', ['comp', 'reb'], { comp: 15, reb: 17 }, 'Di serie KTM/Husqvarna enduro dal 2024'),
-    'wp-xplor-48':   fk('WP', 'WP XPLOR 48 (open cartridge)', ['comp', 'reb'], { comp: 15, reb: 15 }, 'Di serie GasGas EC e KTM/Husqvarna enduro fino al 2023'),
+    'wp-xplor-48':   fk('WP', 'WP XPLOR 48 (open cartridge)', ['comp', 'reb', 'pre'], { comp: 15, reb: 15, pre: 0 }, 'Di serie GasGas EC e KTM/Husqvarna enduro fino al 2023 · con precarico a mano', PRE_ADD),
     'wp-xact-48':    fk('WP', 'WP XACT 48 AER ad aria', ['comp', 'reb', 'air'], { comp: 12, reb: 12, air: 10.4 }, 'Di serie sulle cross KTM/Husqvarna/GasGas'),
     // WP Pro Components
-    'wp-xact-pro-7548':  fk('WP', 'WP XACT PRO 7548 Cone Valve (molla)', ['comp', 'reb'], { comp: 12, reb: 12 }, 'Pro Components, cross/enduro'),
-    'wp-xplor-pro-7548': fk('WP', 'WP XPLOR PRO 7548 Cone Valve (molla)', ['comp', 'reb'], { comp: 12, reb: 12 }, 'Pro Components enduro'),
+    'wp-xact-pro-7548':  fk('WP', 'WP XACT PRO 7548 Cone Valve (molla)', ['comp', 'reb', 'pre'], { comp: 12, reb: 12, pre: 0 }, 'Pro Components, cross/enduro · con precarico', PRE_ADD),
+    'wp-xplor-pro-7548': fk('WP', 'WP XPLOR PRO 7548 Cone Valve (molla)', ['comp', 'reb', 'pre'], { comp: 12, reb: 12, pre: 0 }, 'Pro Components enduro · con precarico', PRE_ADD),
     'wp-xact-pro-7448':  fk('WP', 'WP XACT PRO 7448 Cone Valve AER (aria)', ['comp', 'reb', 'air'], { comp: 12, reb: 12, air: 10.4 }, 'Pro Components cross'),
     'wp-xplor-pro-6500': fk('WP', 'WP XPLOR PRO 6500 Cartridge', ['comp', 'reb'], { comp: 15, reb: 15 }, 'Kit cartuccia chiusa per XPLOR'),
     // Dal Soggio
@@ -53,9 +62,9 @@
     'showa-sff-air': fk('Showa', 'Showa SFF-Air TAC (aria)', ['comp', 'reb', 'air'], { comp: 10, reb: 10, air: 11 }, 'Forcella ad aria (Honda/Kawasaki 2015-2016)'),
     // Sachs ZF
     'zf-48':     fk('Sachs ZF', 'Sachs ZF 48', ['comp', 'reb'], { comp: 10, reb: 10 }, 'Di serie Beta RR 2023-24'),
-    'zf-48-shc': fk('Sachs ZF', 'Sachs ZF 48 SHC', ['comp', 'reb'], { comp: 11, reb: 11 }, 'Di serie Beta RR X-Pro dal 2025'),
+    'zf-48-shc': fk('Sachs ZF', 'Sachs ZF 48 SHC', ['comp', 'reb', 'pre'], { comp: 11, reb: 11, pre: 7 }, 'Di serie Beta RR X-Pro dal 2025 · con precarico', PRE_OUT),
     // Öhlins
-    'ohlins-ttx':     fk('Öhlins', 'Öhlins RXF 48 (molla)', ['comp', 'reb'], { comp: 10, reb: 10 }, 'Forcella completa'),
+    'ohlins-ttx':     fk('Öhlins', 'Öhlins RXF 48 (molla)', ['comp', 'reb', 'pre'], { comp: 10, reb: 10, pre: 0 }, 'Forcella completa · con precarico', PRE_ADD),
     'ohlins-rxf-air': fk('Öhlins', 'Öhlins RXF 48 Air', ['comp', 'reb', 'air'], { comp: 10, reb: 10, air: 10 }, 'Forcella completa ad aria'),
     // Altri
     'andreani-mhs': fk('Andreani', 'Andreani cartuccia MHS', ['comp', 'reb'], { comp: 12, reb: 12 }, 'Kit cartuccia per WP/KYB/Showa'),
@@ -73,17 +82,22 @@
 
   // ---- Mono -----------------------------------------------------------------
   const SHOCK_ADJ = ['lsc', 'hsc', 'reb', 'sag'];
-  const sk = (maker, name, stock, note, adj) => (adj ? { maker, name, stock, note, adj } : { maker, name, stock, note });
-  const SUPERTRAX = ['lsc', 'hsc', 'reb', 'txn', 'sag'];
+  const sk = (maker, name, stock, note, adj, x) => Object.assign(adj ? { maker, name, stock, note, adj } : { maker, name, stock, note }, x || {});
+  // WP Supertrax: estensione divisa in basse velocità (reb) e alte velocità (hsr = registro TXN)
+  const ST = { lbl: { reb: 'Est. basse velocità', hsr: 'Est. alte velocità (TXN)' } };
+  const SUPERTRAX = ['lsc', 'hsc', 'reb', 'hsr', 'sag'];
+  const SUPERTRAX_C = ['lsc', 'hscc', 'reb', 'hsr', 'sag']; // alte velocità compressione a click
   const SHOCKS = {
     // WP – di serie
     'wp-xplor-pds':  sk('WP', 'WP XPLOR PDS', { lsc: 15, hsc: 2, reb: 15, sag: 110 }, 'Di serie KTM EXC (senza leveraggio)'),
     'wp-xact-link':  sk('WP', 'WP XACT (leveraggio)', { lsc: 15, hsc: 1.5, reb: 15, sag: 105 }, 'Di serie Husqvarna, GasGas, KTM SX'),
-    // WP Pro Components (Trax / Supertrax: registro TXN per l'estensione alte/basse velocità)
-    'wp-xact-pro-8950':  sk('WP', 'WP XACT PRO 8950 Supertrax (leveraggio)', { lsc: 15, hsc: 1.5, reb: 15, txn: 0, sag: 105 }, 'Pro Components con registro TXN', SUPERTRAX),
-    'wp-xplor-pro-8950': sk('WP', 'WP XPLOR PRO 8950 Supertrax (enduro)', { lsc: 15, hsc: 2, reb: 15, txn: 0, sag: 105 }, 'Pro Components enduro con registro TXN', SUPERTRAX),
-    'wp-xplor-pro-8946': sk('WP', 'WP XPLOR PRO 8946 (PDS enduro)', { lsc: 15, hsc: 2, reb: 15, sag: 110 }, 'Pro Components per KTM EXC'),
-    'wp-trax':           sk('WP', 'WP Trax (factory)', { lsc: 15, hsc: 1.5, reb: 15, txn: 0, sag: 105 }, 'Mono con sistema Trax', SUPERTRAX),
+    // WP Pro Components Supertrax: 4 registri idraulici (comp. basse/alte, est. basse/alte = TXN).
+    // XACT PRO 8950: valori "Standard" dal manuale WP (comp. basse 15, alte 15 click, est. basse 25, TXN 10).
+    'wp-xact-pro-8950':  sk('WP', 'WP XACT PRO 8950 Supertrax (leveraggio)', { lsc: 15, hscc: 15, reb: 25, hsr: 10, sag: 105 }, 'Pro Components · 4 registri: comp. e est. alte/basse (TXN)', SUPERTRAX_C, ST),
+    'wp-xplor-pro-8950': sk('WP', 'WP XPLOR PRO 8950 Supertrax (enduro)', { lsc: 15, hsc: 2, reb: 15, hsr: 10, sag: 105 }, 'Pro Components enduro · 4 registri con TXN', SUPERTRAX, ST),
+    'wp-xplor-pro-8946': sk('WP', 'WP XPLOR PRO 8946 Supertrax (PDS enduro)', { lsc: 15, hsc: 2, reb: 15, hsr: 10, sag: 110 }, 'Pro Components per KTM EXC · 4 registri con TXN', SUPERTRAX, ST),
+    // Trax 2017-2018: la funzione Trax non è regolabile da fuori (niente TXN)
+    'wp-trax':           sk('WP', 'WP Trax (2017-2018)', { lsc: 15, hsc: 1.5, reb: 15, sag: 105 }, 'Comp. alte/basse separate, Trax non regolabile'),
     // KYB / Showa
     'kyb':                sk('KYB', 'KYB', { lsc: 12, hsc: 1.5, reb: 12, sag: 103 }, 'Di serie Beta Race, Sherco, Yamaha, Fantic'),
     'kyb-a-kit-shock':    sk('KYB', 'KYB A-Kit', { lsc: 12, hsc: 1.5, reb: 12, sag: 103 }, 'Kit da gara'),
@@ -114,7 +128,7 @@
     ktmExc: { years: [2024, 2025], fork: 'wp-xact-48-cc', shock: 'wp-xplor-pds', fv: { comp: 15, reb: 17 }, sv: { lsc: 15, hsc: 2, reb: 15, sag: 110 }, kg: [75, 85], src: SRC.ktmExc },
     ktmSxf: { years: [2025, 2025], fork: 'wp-xact-48', shock: 'wp-xact-link', fv: { comp: 12, reb: 12, air: 10.4 }, sv: { lsc: 15, hsc: 1.5, reb: 15, sag: 105 }, kg: [75, 85], src: SRC.ktmSxf },
     betaZf2324: { years: [2023, 2024], fork: 'zf-48', shock: 'zf', fv: { comp: 10, reb: 10 }, sv: { lsc: 21, hscc: 19, reb: 17, sag: 107 }, src: SRC.betaZf2324 },
-    betaZf25: { years: [2025, 2025], fork: 'zf-48-shc', shock: 'zf', fv: { comp: 11, reb: 11 }, sv: { lsc: 21, hscc: 19, reb: 17, sag: 103 }, src: SRC.betaZf25 },
+    betaZf25: { years: [2025, 2025], fork: 'zf-48-shc', shock: 'zf', fv: { comp: 11, reb: 11, pre: 7 }, sv: { lsc: 21, hscc: 19, reb: 17, sag: 103 }, src: SRC.betaZf25 },
     betaRace25: { years: [2025, 2025], fork: 'kyb-48', shock: 'kyb', fv: { comp: 14, reb: 14 }, sv: { lsc: 13, hsc: 1.5, reb: 13, sag: 103 }, src: SRC.betaKyb25 },
     betaRx300: { years: [2025, 2025], fork: 'kyb-48', shock: 'kyb', fv: { comp: 12, reb: 11 }, sv: { lsc: 14, hsc: 1.5, reb: 14, sag: 103 }, src: SRC.betaKyb25 },
     betaRx450: { years: [2025, 2025], fork: 'kyb-48', shock: 'kyb', fv: { comp: 10, reb: 14 }, sv: { lsc: 12, hsc: 1.5, reb: 12, sag: 103 }, src: SRC.betaKyb25 },
@@ -294,29 +308,45 @@
   ];
 
   // ---- Sensazioni del pilota -------------------------------------------------------
-  // [testo, estremità, regolatore, direzione (+1 apri / −1 chiudi), quantità base]
+  // [testo, estremità, regolatore, direzione, quantità base, regolatore di riserva]
+  // direzione in "morbidezza": +1 = più aperto/morbido, −1 = più chiuso/duro
+  // (per aria e precarico il motore converte nel verso giusto del registro).
+  // Il regolatore di riserva si usa se la sospensione montata non ha quello indicato.
   const SYMPTOMS = {
     front: [
       ['Affonda troppo in frenata e sui gradini', 'fork', 'comp', -1, 2],
       ['Dura sulle piccole asperità, mani stanche', 'fork', 'comp', 1, 2],
+      ['Colpo secco sulle mani su sassi e gradini', 'fork', 'comp', 1, 2],
       ['Rimbalza dopo buche e radici', 'fork', 'reb', -1, 2],
       ['Si “impacca” nelle buche in serie', 'fork', 'reb', 1, 2],
+      ['Saltella sulle buche piccole e ravvicinate', 'fork', 'reb', 1, 1],
       ['Va a fondo corsa sui salti', 'fork', 'comp', -1, 3],
+      ['Non usa tutta la corsa, resta alta e rigida', 'fork', 'air', 1, 2, 'comp'],
+      ['Si siede a metà corsa, poco sostegno in appoggio', 'fork', 'pre', -1, 1, 'comp'],
       ['L’anteriore allarga in curva (sottosterzo)', 'fork', 'comp', 1, 1],
+      ['Esce dal solco / dal canale in curva', 'fork', 'comp', 1, 1],
       ['Gira male negli stretti, sterzo lento', 'fork', 'height', 1, 3],
       ['Instabile in velocità, lo sterzo sbacchetta', 'fork', 'height', -1, 3]
     ],
     rear: [
       ['Scalcia su gradini e radici', 'shock', 'reb', -1, 2],
+      ['Rimbalza in alto all’atterraggio dei salti', 'shock', 'hsr', -1, 2, 'reb'],
+      ['Nelle buche veloci la ruota resta in aria', 'shock', 'hsr', 1, 2, 'reb'],
       ['Perde trazione in salita', 'shock', 'lsc', 1, 2],
+      ['In accelerazione si accuccia, l’anteriore si alza', 'shock', 'lsc', -1, 2],
       ['Si siede troppo, la moto allarga in curva', 'shock', 'lsc', -1, 2],
       ['Va a pacco sui salti', 'shock', 'hsc', -1, 1],
+      ['Va a pacco nelle buche profonde e nelle compressioni', 'shock', 'hsc', -1, 2],
+      ['Colpo secco su sassi e gradini', 'shock', 'hsc', 1, 1],
       ['Si “impacca” nelle buche in serie', 'shock', 'reb', 1, 2],
       ['Dura sulle piccole asperità, poco grip', 'shock', 'lsc', 1, 2],
       ['Il posteriore ondeggia / scodinzola', 'shock', 'reb', -1, 2],
+      ['Posteriore basso: anteriore leggero, gira male', 'shock', 'sag', -1, 3],
       ['Instabile in velocità (sterzo leggero)', 'shock', 'sag', 1, 3]
     ]
   };
+  // Quanto? Poco / Un po' / Tanto
+  const AMOUNTS = ['Poco', 'Un po’', 'Tanto'];
 
-  window.PS_DATA = { ADJ, FORKS, SHOCKS, SHOCK_ADJ, BRANDS, YEARS, TIRES, WEAR, INNER, LEVELS, TERRAIN, SYMPTOMS, KG_RANGE: [75, 85], bikeInfo, COMPOUNDS, compoundOf, FH_NOTE, MAKERS, DB_DATE: 'dicembre 2026', APP_VERSION: '1.6.4' };
+  window.PS_DATA = { ADJ, FORKS, SHOCKS, SHOCK_ADJ, BRANDS, YEARS, TIRES, WEAR, INNER, LEVELS, TERRAIN, SYMPTOMS, AMOUNTS, KG_RANGE: [75, 85], bikeInfo, COMPOUNDS, compoundOf, FH_NOTE, MAKERS, DB_DATE: 'dicembre 2026', APP_VERSION: '1.7.0' };
 })();

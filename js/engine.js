@@ -12,9 +12,22 @@
   const fix = (v, step) => (step < 1 ? Number(round(v, step).toFixed(2)) : Math.round(v));
 
   // Massimo scarto applicato rispetto al valore di serie
-  const CAP = { fc: 6, fr: 6, sl: 6, sr: 6, sh: 4, sag: 8, fa: 1.0, fh: 5 };
+  const CAP = { fc: 6, fr: 6, sl: 6, sr: 6, sh: 4, sag: 8, fa: 1.0, fh: 5, fp: 2, shr: 4 };
 
   const shockAdj = (id) => (D.SHOCKS[id] && D.SHOCKS[id].adj) || D.SHOCK_ADJ;
+  const forkOf = (d) => D.FORKS[d && d.fork] || D.FORKS['custom-fork'];
+  const shockOf = (d) => D.SHOCKS[d && d.shock] || D.SHOCKS['custom-shock'];
+  /** Nome del registro per quella sospensione (es. sui Supertrax "Est. basse velocità"). */
+  function label(draft, end, key) {
+    const c = end === 'fork' ? forkOf(draft) : shockOf(draft);
+    return (c.lbl && c.lbl[key]) || D.ADJ[key].label;
+  }
+  /** Verso reale del registro rispetto alla "morbidezza" (+1 = più aperto/morbido). */
+  function rawDir(draft, end, key) {
+    if (key === 'air') return -1;                     // meno aria = più morbida
+    if (key === 'pre') return forkOf(draft).preDir === 'out' ? 1 : -1; // vedi ADJ.pre
+    return 1;
+  }
 
   /** Click di serie della moto, con fonte e stato di verifica.
    *  status: 'ok' verificato sul documento del costruttore, 'partial' valori del
@@ -73,7 +86,7 @@
     const stock = stockFor(draft, overrides);
     const fork = D.FORKS[draft.fork] || D.FORKS['custom-fork'];
     const isAir = fork.adj.includes('air');
-    const fx = { fc: 0, fr: 0, fa: 0, sl: 0, sh: 0, sr: 0, sag: 0, fh: 0 };
+    const fx = { fc: 0, fr: 0, fa: 0, sl: 0, sh: 0, sr: 0, sag: 0, fh: 0, fp: 0, shr: 0 };
     const why = [];
     const notes = [];
     const add = (o, reason) => {
@@ -112,7 +125,7 @@
 
     // Livello
     if (draft.level === 0) add({ fc: 2, sl: 2, sh: 1 }, 'Livello amatoriale: più comfort e grip');
-    if (draft.level === 2) add({ fc: -2, sl: -2, sh: -1, fr: 1, sr: 1 }, 'Livello agonista: più sostegno');
+    if (draft.level === 2) add({ fc: -2, sl: -2, sh: -1, fr: 1, sr: 1, fp: -1 }, 'Livello agonista: più sostegno');
 
     // Terreno
     // Terreno: con più scelte (es. fondo misto) gli effetti si fanno in media
@@ -123,6 +136,19 @@
       opts.forEach((o) => Object.keys(o.fx).forEach((k) => { avg[k] = (avg[k] || 0) + o.fx[k] / opts.length; }));
       add(avg, s.label + ': ' + opts.map((o) => o.name).join(' + '));
     });
+
+    // Precarico forcella (solo forcelle con il registro): piccole differenze di peso e salti
+    const hasPre = fork.adj.includes('pre');
+    if (hasPre && diffF !== 0) add({ fp: diffF > 0 ? -1 : 1 }, 'Precarico forcella adeguato al peso');
+    if (hasPre && draft.pace === 'salti') add({ fp: -1 }, 'Salti: più precarico in forcella');
+    // Estensione alte velocità (Supertrax/TXN): segue l'estensione, più aperta su buche in serie,
+    // più chiusa su sassi e radici che fanno scalciare
+    const hasHsr = shockAdj(draft.shock).includes('hsr');
+    if (hasHsr) {
+      const gs = ids(draft.ground);
+      if (draft.pace === 'bucato') add({ shr: 1 }, 'Buche in serie: estensione alte velocità più aperta (ruota a terra prima)');
+      if (gs.includes('sassi') || gs.includes('radici')) add({ shr: -1 }, 'Sassi/radici: estensione alte velocità più chiusa (meno scalcio)');
+    }
 
     // Gomme
     const t = draft.tires || {};
@@ -170,6 +196,10 @@
     setv('fork', 'reb', fx.fr);
     if (isAir) setv('fork', 'air', fx.fa); // più peso = più aria
     setv('fork', 'height', round(fx.fh, 1));
+    if (hasPre) {
+      setv('fork', 'pre', round(fx.fp, 1) * rawDir(draft, 'fork', 'pre'));
+      if (val.fork.pre !== stock.fork.pre) notes.push('Precarico forcella: ' + fork.preNote + '. Fai lo stesso su entrambi gli steli.');
+    }
     if (val.fork.height !== 0) {
       notes.push('Sfilamento forcella ' + (val.fork.height > 0 ? '+' : '') + val.fork.height + ' mm rispetto alla posizione di serie' +
         (D.FH_NOTE[draft.brand] ? ' (' + D.FH_NOTE[draft.brand] + ')' : '') +
@@ -180,7 +210,7 @@
     if (sAdj.includes('hscc')) setv('shock', 'hscc', round(fx.sh, 1)); // registro a click (es. ZF)
     else setv('shock', 'hsc', round(fx.sh, 1) * 0.25);               // registro a giri
     setv('shock', 'reb', fx.sr);
-    if (sAdj.includes('txn')) setv('shock', 'txn', 0); // registro TXN: si parte dal valore di serie
+    if (sAdj.includes('hsr')) setv('shock', 'hsr', round(fx.sr / 2 + fx.shr, 1)); // registro TXN
     setv('shock', 'sag', round(fx.sag, 1));
 
     if (val.shock.sag !== stock.shock.sag || diff !== 0) {
@@ -210,22 +240,43 @@
     return { mousse: false, front: q(f), rear: q(r), limited };
   }
 
-  /** Correzione da sensazione: restituisce i nuovi valori e la modifica fatta. */
-  function correct(values, symptom, amount) {
-    const [, end, key0, dir, base] = symptom;
-    // registro alte velocità a click (ZF) invece che a giri
-    const key = (end === 'shock' && key0 === 'hsc' && values.shock.hsc === undefined && values.shock.hscc !== undefined) ? 'hscc' : key0;
-    const meta = D.ADJ[key];
-    let n, stepDelta;
-    if (key === 'hsc') { n = amount ? 2 : 1; stepDelta = n * 0.25; }
-    else if (key === 'sag') { n = amount ? 4 : 2; stepDelta = n; }
-    else { n = amount ? base + 1 : Math.max(1, base - 1); stepDelta = n; }
-    const from = values[end][key] !== undefined ? values[end][key] : 0; // sfilamento assente nei setting vecchi = posizione di serie
-    const to = fix(clamp(from + dir * stepDelta, meta.min, meta.max), meta.step);
-    const next = JSON.parse(JSON.stringify(values));
-    next[end][key] = to;
-    return { values: next, change: { end, key, dir, n, from, to, atLimit: to === from } };
+  /** Quanto cambiare per Poco (0) / Un po' (1) / Tanto (2). */
+  function amountN(key, base, amount) {
+    const a = Math.max(0, Math.min(2, amount || 0));
+    if (key === 'hsc') return [1, 2, 3][a];          // quarti di giro
+    if (key === 'sag') return [2, 4, 6][a];          // mm
+    if (key === 'air') return [1, 2, 3][a];          // decimi di bar
+    if (key === 'pre') return [1, 1, 2][a];          // giri interi
+    const b = Math.max(2, base);
+    return [1, b, b + 2][a];                         // click (o mm di sfilamento)
   }
 
-  window.PS_ENGINE = { compute, correct, stockFor, stockKey, shockAdj, springFor, springLabel };
+  /** Regolatore realmente usato: quello della sensazione se la sospensione ce l'ha, altrimenti la riserva. */
+  function symptomKey(values, symptom, draft) {
+    const [, end, key0, , , alt] = symptom;
+    let key = key0;
+    const avail = (k) => values[end][k] !== undefined && (!draft || (end === 'fork' ? forkOf(draft).adj : shockAdj(draft.shock)).includes(k));
+    if (!avail(key) && alt) key = alt;
+    // registro alte velocità a click (ZF, WP 8950) invece che a giri
+    if (end === 'shock' && key === 'hsc' && values.shock.hsc === undefined && values.shock.hscc !== undefined) key = 'hscc';
+    return key;
+  }
+
+  /** Correzione da sensazione: restituisce i nuovi valori e la modifica fatta.
+   *  amount: 0 poco, 1 un po', 2 tanto. draft: moto/sospensioni del setting (per i registri extra). */
+  function correct(values, symptom, amount, draft) {
+    const [, end, , dir, base] = symptom;
+    const key = symptomKey(values, symptom, draft);
+    const meta = D.ADJ[key];
+    const n = amountN(key, base, amount);
+    const stepDelta = key === 'hsc' ? n * 0.25 : key === 'air' ? n * 0.1 : n;
+    const rd = dir * rawDir(draft, end, key);
+    const from = values[end][key] !== undefined ? values[end][key] : 0; // sfilamento assente nei setting vecchi = posizione di serie
+    const to = fix(clamp(from + rd * stepDelta, meta.min, meta.max), meta.step);
+    const next = JSON.parse(JSON.stringify(values));
+    next[end][key] = to;
+    return { values: next, change: { end, key, dir: rd, soft: dir, n, from, to, atLimit: to === from } };
+  }
+
+  window.PS_ENGINE = { compute, correct, stockFor, stockKey, shockAdj, springFor, springLabel, label };
 })();

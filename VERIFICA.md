@@ -109,8 +109,8 @@ Nella scelta di forcella e mono l'elenco è diviso per marca. Il componente mont
   - forcelle di serie XACT a molla, XPLOR e XACT AER;
   - Pro Components con tecnologia Cone Valve: XACT PRO 7548, XPLOR PRO 7548, XACT PRO 7448 AER e il kit XPLOR PRO 6500 Cartridge;
   - mono XPLOR PDS e XACT a leveraggio;
-  - mono XACT/XPLOR PRO 8950 **Supertrax** e WP Trax, con il registro **TXN**;
-  - mono XPLOR PRO 8946.
+  - mono XACT/XPLOR PRO 8950 e XPLOR PRO 8946 **Supertrax**, con il registro **TXN** (dalla v1.7.0: estensione alte velocità);
+  - mono WP Trax 2017-2018.
 - **Dal Soggio**: cartuccia Sphere, kit XP-One per XPLOR, forcella FSR-48.
 - **KYB**: 48 a molla, SSS, A-Kit (forcella e mono).
 - **Showa**: 49 a molla, A-Kit, SFF-Air TAC.
@@ -147,3 +147,30 @@ Nella schermata Moto, sotto la forcella e sotto il mono, c'è la **molla montata
 Dove il costruttore non indica la fascia di peso, l'app usa 75-85 kg.
 
 Nel calcolo la molla sposta la fascia di peso. Con una molla +1 su un pilota di 95 kg, per esempio, l'app non corregge più i click come se la moto fosse "sotto-mollata". L'app consiglia anche la molla adatta al tuo peso.
+
+## Aggiornamento v1.7.0 – registri extra e sensazioni
+
+### Registri in più su alcune sospensioni
+
+| Componente | Registri | Fonte |
+|---|---|---|
+| WP XACT PRO 8950 Supertrax | comp. basse e alte velocità (**a click**), est. basse velocità, **est. alte velocità = registro TXN**, precarico. Valori "Standard" del manuale: comp. basse 15, comp. alte 15, est. basse 25, TXN 10 click; precarico 8 mm | Scheda WP XACT PRO 8950; WP Owner's Manual XACT PRO 8950 (art. 53000264), cap. 9; MXA "XACT Pro components for KTM 2023" (TXN = high-speed rebound) |
+| WP XPLOR PRO 8950 e XPLOR PRO 8946 | stessi 4 registri idraulici (Supertrax, TXN). Click di partenza non verificati | Schede WP XPLOR PRO 8946/8950; Enduro21 "WP XPLOR range explained" |
+| WP Trax 2017-2018 | comp. alte e basse separate, estensione, precarico rapido. La funzione Trax **non** è regolabile da fuori: tolto il TXN | Catalogo WP Pro Components Offroad 2018; Dirt Bike "Cone Valve suspension" |
+| WP XPLOR 48 (KTM/Husqvarna enduro 2017-2023, GasGas EC) | + **precarico molla** sul tappo: giri da tutto svitato (KTM 300 EXC: Comfort 0, Standard 0, Sport 1 giro) | Manuale d'uso KTM 250/300 EXC (cap. 11.14); Husqvarna 2017 |
+| WP XACT PRO 7548 / XPLOR PRO 7548 Cone Valve | + precarico molla | Schede WP |
+| Öhlins RXF 48 (molla) | + precarico molla | Rivenditori Öhlins (Teknik Motorsport). Da confermare sul manuale |
+| Sachs ZF 48 SHC (Beta RR X-Pro 2025) | + precarico molla: **7 giri fuori** (da tutto avvitato) di serie su tutti i modelli | Beta – Sachs ZF settings list 2025. Un estratto di ricerca riportava "09": da ricontrollare sul PDF |
+
+Il precarico forcella si conta in due modi diversi: WP/Öhlins da tutto svitato aggiungendo giri (più giri = più duro), ZF SHC da tutto avvitato svitando (più giri = più morbido). L'app lo gestisce componente per componente e lo scrive nelle note.
+
+Nel calcolo (regole pratiche, da validare):
+- precarico forcella: +1 giro per l'agonista, ±1 giro se il peso è fuori dalla fascia della molla, +1 giro con i salti (max ±2);
+- TXN: segue metà della correzione dell'estensione, +1 click (più aperto) su buche in serie, −1 su sassi/radici.
+
+Non trovati registri extra rispetto allo standard per: KYB e Showa A-Kit (il documento Showa A-Kit indica solo COMP e REB), Öhlins TTX 44 (3 registri), Reiger enduro (3 registri; hydrostop solo sulle versioni trial Factory). Non aggiunto: il "Preload Adjuster Set" WP per la XACT CC 2024+, che regola il precarico della valvola di base e non della molla.
+
+### Cosa senti?
+
+- **Quanto?** ora ha tre livelli: **Poco** = 1 click (¼ di giro, 2 mm di SAG, 0,1 bar, 1 giro di precarico); **Un po’** = quantità base della sensazione (almeno 2 click); **Tanto** = base + 2 click (¾ di giro, 6 mm di SAG, 0,3 bar, 2 giri di precarico).
+- Sensazioni: anteriore da 8 a 13, posteriore da 8 a 14. Le nuove usano i registri extra quando ci sono (TXN, precarico, aria) e altrimenti un registro di riserva (estensione o compressione).
