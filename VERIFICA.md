@@ -110,7 +110,7 @@ Nella scelta di forcella e mono l'elenco è diviso per marca. Il componente mont
   - Pro Components con tecnologia Cone Valve: XACT PRO 7548, XPLOR PRO 7548, XACT PRO 7448 AER e il kit XPLOR PRO 6500 Cartridge;
   - mono XPLOR PDS e XACT a leveraggio;
   - mono XACT/XPLOR PRO 8950 e XPLOR PRO 8946 **Supertrax**, con il registro **TXN** (dalla v1.7.0: estensione alte velocità);
-  - mono WP Trax 2017-2018.
+  - mono WP XACT PRO 7750 Trax (fino alla v1.8.0 chiamato "WP Trax 2017-2018").
 - **Dal Soggio**: cartuccia Sphere, kit XP-One per XPLOR, forcella FSR-48.
 - **KYB**: 48 a molla, SSS, A-Kit (forcella e mono).
 - **Showa**: 49 a molla, A-Kit, SFF-Air TAC.
@@ -156,7 +156,7 @@ Nel calcolo la molla sposta la fascia di peso. Con una molla +1 su un pilota di 
 |---|---|---|
 | WP XACT PRO 8950 Supertrax | comp. basse e alte velocità (**a click**), est. basse velocità, **est. alte velocità = registro TXN**, precarico. Valori "Standard" del manuale: comp. basse 15, comp. alte 15, est. basse 25, TXN 10 click; precarico 8 mm | Scheda WP XACT PRO 8950; WP Owner's Manual XACT PRO 8950 (art. 53000264), cap. 9; MXA "XACT Pro components for KTM 2023" (TXN = high-speed rebound) |
 | WP XPLOR PRO 8950 e XPLOR PRO 8946 | stessi 4 registri idraulici (Supertrax, TXN). Click di partenza non verificati | Schede WP XPLOR PRO 8946/8950; Enduro21 "WP XPLOR range explained" |
-| WP Trax 2017-2018 | comp. alte e basse separate, estensione, precarico rapido. La funzione Trax **non** è regolabile da fuori: tolto il TXN | Catalogo WP Pro Components Offroad 2018; Dirt Bike "Cone Valve suspension" |
+| WP XACT PRO 7750 Trax (leveraggio) | comp. basse (registro L) e comp. alte (registro H) **separate e entrambe a click**, estensione, precarico molla. La funzione Trax **non** è regolabile da fuori: niente TXN. Valori standard: comp. basse 15, comp. alte **30**, estensione 25 click, precarico 8 mm; click contati da tutto chiuso (orario) svitando. Dalla v1.8.1 (prima: comp. alte a giri, valori 15/1,5/15) | Scheda WP XACT PRO 7750 (wp-group.com: registri comp. alte/basse ed estensione, corsa 140 mm, lunghezza 477 mm, pistone 50 mm, stelo 18 mm); pagina prodotto wp-poland.com (nessun click indicato); WP Owner's Manual BAVP 5018 Trax Link Shock, cap. 9-10 (stessa famiglia Trax link; il manuale scrive "giri" nella procedura ma 30 **click** in tabella). Da confermare sul manuale specifico 7750 |
 | WP XPLOR 48 (KTM/Husqvarna enduro 2017-2023, GasGas EC) | + **precarico molla** sul tappo: giri da tutto svitato (KTM 300 EXC: Comfort 0, Standard 0, Sport 1 giro) | Manuale d'uso KTM 250/300 EXC (cap. 11.14); Husqvarna 2017 |
 | WP XACT PRO 7548 / XPLOR PRO 7548 Cone Valve | + precarico molla | Schede WP |
 | Öhlins RXF 48 (molla) | + precarico molla | Rivenditori Öhlins (Teknik Motorsport). Da confermare sul manuale |
@@ -174,3 +174,8 @@ Non trovati registri extra rispetto allo standard per: KYB e Showa A-Kit (il doc
 
 - **Quanto?** ora ha tre livelli: **Poco** = 1 click (¼ di giro, 2 mm di SAG, 0,1 bar, 1 giro di precarico); **Un po’** = quantità base della sensazione (almeno 2 click); **Tanto** = base + 2 click (¾ di giro, 6 mm di SAG, 0,3 bar, 2 giri di precarico).
 - Sensazioni: anteriore da 8 a 13, posteriore da 8 a 14. Le nuove usano i registri extra quando ci sono (TXN, precarico, aria) e altrimenti un registro di riserva (estensione o compressione).
+
+## Aggiornamento v1.8.1
+
+- **Mono WP XACT PRO 7750 Trax** al posto di "WP Trax 2017-2018" (è lo stesso mono): comp. alte velocità ora **a click** (standard 30), comp. basse 15, estensione 25 click. Fonti nella tabella "Registri in più" (v1.7.0). Il registro comp. alte a click arriva ora fino a 40 click (prima 30: l'app non poteva aprire oltre il valore standard del 7750). I setting già salvati con questo mono vengono convertiti una volta (1 click ≈ ¼ di giro rispetto al vecchio valore di serie, nota nello storico).
+- **Aggiorna i setting dopo aver cambiato i click di serie**: ogni setting si ricorda i click di serie con cui è stato calcolato. Se poi li correggi da Moto › "Valori di serie", nella stessa finestra compare "Aggiorna il setting / N setting" (setting salvati della stessa moto e quello appena calcolato) e nella schermata del setting "Aggiorna con i nuovi click di serie". Ogni valore si sposta della stessa differenza dei click di serie, quindi le correzioni fatte restano; la modifica va nello storico.
