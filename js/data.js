@@ -17,7 +17,7 @@
     air:   { label: 'Pressione aria',        unit: 'bar',   step: 0.1,  min: 7,   max: 12 },
     lsc:   { label: 'Comp. basse velocità',  unit: 'click', step: 1,    min: 0,   max: 30 },
     hsc:   { label: 'Comp. alte velocità',   unit: 'giri',  step: 0.25, min: 0,   max: 3 },
-    hscc:  { label: 'Comp. alte velocità',   unit: 'click', step: 1,    min: 0,   max: 30 },
+    hscc:  { label: 'Comp. alte velocità',   unit: 'click', step: 1,    min: 0,   max: 40 }, // WP Trax/XACT PRO 7750: standard 30 click
     sag:   { label: 'SAG in sella',          unit: 'mm',    step: 1,    min: 90,  max: 120 },
     // Sfilamento degli steli sopra la piastra superiore, in mm RISPETTO ALLA POSIZIONE DI SERIE
     // (+ = steli più sfilati: anteriore più basso, sterzo più rapido; − = più stabilità)
@@ -96,8 +96,11 @@
     'wp-xact-pro-8950':  sk('WP', 'WP XACT PRO 8950 Supertrax (leveraggio)', { lsc: 15, hscc: 15, reb: 25, hsr: 10, sag: 105 }, 'Pro Components · 4 registri: comp. e est. alte/basse (TXN)', SUPERTRAX_C, ST),
     'wp-xplor-pro-8950': sk('WP', 'WP XPLOR PRO 8950 Supertrax (enduro)', { lsc: 15, hsc: 2, reb: 15, hsr: 10, sag: 105 }, 'Pro Components enduro · 4 registri con TXN', SUPERTRAX, ST),
     'wp-xplor-pro-8946': sk('WP', 'WP XPLOR PRO 8946 Supertrax (PDS enduro)', { lsc: 15, hsc: 2, reb: 15, hsr: 10, sag: 110 }, 'Pro Components per KTM EXC · 4 registri con TXN', SUPERTRAX, ST),
-    // Trax 2017-2018: la funzione Trax non è regolabile da fuori (niente TXN)
-    'wp-trax':           sk('WP', 'WP Trax (2017-2018)', { lsc: 15, hsc: 1.5, reb: 15, sag: 105 }, 'Comp. alte/basse separate, Trax non regolabile'),
+    // XACT PRO 7750 Trax (leveraggio): comp. basse e alte con registri SEPARATI, entrambi a click,
+    // estensione, precarico. La funzione Trax non è regolabile da fuori (niente TXN).
+    // Valori standard dal manuale WP Trax link (comp. basse 15, comp. alte 30, est. 25 click; precarico 8 mm).
+    // Chiave 'wp-trax' mantenuta per non perdere i setting già salvati.
+    'wp-trax':           sk('WP', 'WP XACT PRO 7750 Trax (leveraggio)', { lsc: 15, hscc: 30, reb: 25, sag: 105 }, 'Pro Components · comp. alte/basse separate a click, Trax non regolabile', ['lsc', 'hscc', 'reb', 'sag']),
     // KYB / Showa
     'kyb':                sk('KYB', 'KYB', { lsc: 12, hsc: 1.5, reb: 12, sag: 103 }, 'Di serie Beta Race, Sherco, Yamaha, Fantic'),
     'kyb-a-kit-shock':    sk('KYB', 'KYB A-Kit', { lsc: 12, hsc: 1.5, reb: 12, sag: 103 }, 'Kit da gara'),
@@ -348,5 +351,5 @@
   // Quanto? Poco / Un po' / Tanto
   const AMOUNTS = ['Poco', 'Un po’', 'Tanto'];
 
-  window.PS_DATA = { ADJ, FORKS, SHOCKS, SHOCK_ADJ, BRANDS, YEARS, TIRES, WEAR, INNER, LEVELS, TERRAIN, SYMPTOMS, AMOUNTS, KG_RANGE: [75, 85], bikeInfo, COMPOUNDS, compoundOf, FH_NOTE, MAKERS, DB_DATE: 'dicembre 2026', APP_VERSION: '1.8.0' };
+  window.PS_DATA = { ADJ, FORKS, SHOCKS, SHOCK_ADJ, BRANDS, YEARS, TIRES, WEAR, INNER, LEVELS, TERRAIN, SYMPTOMS, AMOUNTS, KG_RANGE: [75, 85], bikeInfo, COMPOUNDS, compoundOf, FH_NOTE, MAKERS, DB_DATE: 'dicembre 2026', APP_VERSION: '1.8.1' };
 })();

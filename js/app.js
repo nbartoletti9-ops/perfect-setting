@@ -26,6 +26,23 @@
   if (!FK(draft.fork) || !SH(draft.shock)) { const i = D.bikeInfo(draft.brand, draft.model, draft.year); draft.model = i.model.name; draft.fork = i.fork; draft.shock = i.shock; }
   let saved = load('ps.saved', []);
   let overrides = load('ps.overrides', {});
+  // v1.8.1: il mono 'wp-trax' (XACT PRO 7750) ha le comp. alte a CLICK (standard 30), prima erano a giri.
+  // 1 click ≈ ¼ di giro, come nel motore. I setting salvati vengono convertiti una volta sola.
+  (function migrateTrax() {
+    let ch = false;
+    saved.forEach((s) => {
+      const v = s.values && s.values.shock, st = s.stock && s.stock.shock;
+      if (!s.draft || s.draft.shock !== 'wp-trax' || !v || v.hscc !== undefined || v.hsc === undefined) return;
+      const old = st && st.hsc !== undefined ? st.hsc : 1.5;
+      const clicks = Math.round((v.hsc - old) / 0.25);
+      v.hscc = Math.min(D.ADJ.hscc.max, Math.max(0, D.SHOCKS['wp-trax'].stock.hscc + clicks)); delete v.hsc;
+      if (st) { st.hscc = D.SHOCKS['wp-trax'].stock.hscc; delete st.hsc; }
+      (s.history = s.history || []).push({ date: new Date().toLocaleDateString('it-IT'), text: 'Mono aggiornato a WP XACT PRO 7750: comp. alte ora a click (' + String(v.hscc) + ' click)' });
+      ch = true;
+    });
+    Object.keys(overrides).forEach((k) => { const o = overrides[k]; if (k.split('|')[4] === 'wp-trax' && o.shock && o.shock.hsc !== undefined) { delete o.shock.hsc; ch = true; } });
+    if (ch) { store('ps.saved', saved); store('ps.overrides', overrides); }
+  })();
   const saveDraft = () => store('ps.draft', draft);
   const saveAll = () => store('ps.saved', saved);
   // Manutenzione: una scheda per moto (marca|modello|anno) con ore, interventi fatti e promemoria
@@ -260,6 +277,11 @@
     const hist = r.saved && r.saved.history && r.saved.history.length
       ? '<details class="card"><summary>Storico correzioni <span class="small">' + r.saved.history.length + '</span></summary><ul class="plain">' +
         r.saved.history.slice().reverse().map((h) => '<li>' + esc(h.date) + ' – ' + esc(h.text) + '</li>').join('') + '</ul></details>' : '';
+    const sd = stockDiff(r, r.d);
+    const stockBox = sd.length
+      ? '<div class="note">Click di serie cambiati dopo il calcolo di questo setting: ' + esc(sd.map((x) => diffTxt(r.d, x)).join(', ')) + '.</div>' +
+        '<button class="cta" style="min-height:56px;font-size:20px" data-a="restockOne">Aggiorna con i nuovi click di serie</button>'
+      : '';
     const saveBox = r.saved
       ? '<div class="grid2"><button class="cta sec" style="font-size:20px" data-a="corr">Correggi</button><button class="cta sec" style="font-size:20px" data-a="sheet" data-v="del">Elimina</button></div>'
       : '<div class="stack"><label class="label" for="nome">Nome del setting</label><div class="row">' +
@@ -273,7 +295,7 @@
       '<button class="btn" data-a="edit">' + (S.editing ? 'Fine ritocchi' : 'Ritocca a mano') + '</button>' +
       r.notes.map((n) => '<div class="note">' + esc(n) + '</div>').join('') +
       (r.why.length ? '<details class="card"><summary>Perché questi valori <span class="small">▾</span></summary><ul class="plain">' + r.why.map((w) => '<li>' + esc(w) + '</li>').join('') + '</ul></details>' : '') +
-      hist + saveBox + '</div>';
+      stockBox + hist + saveBox + '</div>';
   };
 
   function suggestName(d) {
@@ -547,7 +569,15 @@
       inner = '<h2>Valori di serie</h2><div class="hint">' + esc(bikeName(draft)) + ' ' + draft.year + ' – copia i valori dal libretto d’uso. Click contati da tutto chiuso.</div>' +
         '<div class="small">' + esc(statusText(st)) + '</div>' +
         '<div class="card" style="gap:4px">' + FK(draft.fork).adj.filter((a) => !D.ADJ[a].rel).map((a) => r('fork', a)).join('') + E.shockAdj(draft.shock).map((a) => r('shock', a)).join('') + '</div>' +
-        '<button class="btn" data-a="stkReset">Ripristina valori precaricati</button>';
+        '<button class="btn" data-a="stkReset">Ripristina valori precaricati</button>' +
+        (function () {
+          const od = outdatedFor(draft);
+          if (!od.n) return '';
+          const names = od.list.map((x) => '“' + esc(x.name) + '”').concat(od.cur ? ['il setting appena calcolato'] : []).join(', ');
+          return '<div class="note">I click di serie sono cambiati: ' + (od.n === 1 ? 'questo setting è stato calcolato' : 'questi ' + od.n + ' setting sono stati calcolati') + ' con quelli vecchi: ' + names +
+            '.<br>Aggiornandoli, ogni valore si sposta della stessa differenza: le correzioni che hai fatto restano.</div>' +
+            '<button class="cta" style="min-height:56px;font-size:20px" data-a="restockAll">Aggiorna ' + (od.n === 1 ? 'il setting' : od.n + ' setting') + '</button>';
+        })();
     } else if (k === 'del') {
       inner = '<h2>Eliminare il setting?</h2><div class="hint">“' + esc(curSaved() ? curSaved().name : '') + '” verrà cancellato da questo telefono.</div>' +
         '<button class="btn danger" style="min-height:52px" data-a="delete">Elimina definitivamente</button>';
@@ -613,6 +643,38 @@
     const o = overrides[key] || { fork: Object.assign({}, cur.fork), shock: Object.assign({}, cur.shock) };
     fn(o); overrides[key] = o; store('ps.overrides', overrides);
   }
+  // Click di serie cambiati dopo il calcolo (es. corretti dal libretto): differenze tra i click di serie
+  // con cui è stato calcolato il setting (r.stock) e quelli attuali, solo sui registri presenti.
+  function stockDiff(r, d) {
+    if (!r || !r.stock) return [];
+    const cur = E.stockFor(d, overrides);
+    const out = [];
+    ['fork', 'shock'].forEach((end) => Object.keys(cur[end]).forEach((k) => {
+      const a = r.stock[end] && r.stock[end][k], b = cur[end][k];
+      if (D.ADJ[k] && !D.ADJ[k].rel && a !== undefined && b !== undefined && r.values[end][k] !== undefined && Math.abs(a - b) > 0.001) out.push({ end, k, from: a, to: b });
+    }));
+    return out;
+  }
+  const diffTxt = (d, x) => (x.end === 'fork' ? 'forcella ' : 'mono ') + E.label(d, x.end, x.k).toLowerCase() + ' ' + num(x.from) + ' → ' + num(x.to);
+  // Sposta i valori del setting della stessa differenza dei click di serie: le correzioni fatte restano.
+  function restock(r, d) {
+    const diffs = stockDiff(r, d);
+    if (!diffs.length) return null;
+    diffs.forEach((x) => {
+      const m = D.ADJ[x.k];
+      const n = Math.min(m.max, Math.max(m.min, r.values[x.end][x.k] + (x.to - x.from)));
+      r.values[x.end][x.k] = m.step < 1 ? Number(n.toFixed(2)) : n;
+    });
+    r.stock = JSON.parse(JSON.stringify(E.stockFor(d, overrides)));
+    return 'Click di serie aggiornati: ' + diffs.map((x) => diffTxt(d, x)).join(', ');
+  }
+  // Setting (salvati e quello appena calcolato) della moto attuale con click di serie superati
+  function outdatedFor(d) {
+    const key = E.stockKey(d);
+    const list = saved.filter((s) => s.draft && E.stockKey(s.draft) === key && stockDiff(s, s.draft).length);
+    const cur = S.result && E.stockKey(draft) === key && stockDiff(S.result, draft).length ? 1 : 0;
+    return { list, cur, n: list.length + cur };
+  }
   const bump = (v, k, dir) => { const m = D.ADJ[k]; const n = Math.min(m.max, Math.max(m.min, v + dir * m.step)); return m.step < 1 ? Number(n.toFixed(2)) : n; };
 
   // ---- Azioni ----------------------------------------------------------------------------
@@ -642,6 +704,18 @@
       const k = Math.max(0.5, Number((sp.k + Number(el.dataset.v) * (sp.step / 2)).toFixed(2)));
       draft.springs[end] = Math.abs(k - sp.k0) < 0.001 ? null : k; saveDraft(); render(); },
     stk: (el) => { const { end, k } = el.dataset; editOverride((o) => { o[end][k] = bump(o[end][k], k, Number(el.dataset.v)); }); render(); },
+    restockOne: () => {
+      const s = curSaved();
+      if (s) { const t = restock(s, s.draft); if (t) { s.history.push({ date: today(), text: t }); saveAll(); toast('Setting aggiornato'); } }
+      else if (S.result && restock(S.result, draft)) toast('Setting aggiornato');
+      render();
+    },
+    restockAll: () => {
+      const od = outdatedFor(draft);
+      od.list.forEach((s) => { const t = restock(s, s.draft); if (t) s.history.push({ date: today(), text: t }); });
+      if (od.cur) restock(S.result, draft);
+      saveAll(); toast(od.n === 1 ? 'Setting aggiornato' : od.n + ' setting aggiornati'); render();
+    },
     stkReset: () => { delete overrides[E.stockKey(draft)]; store('ps.overrides', overrides); render(); },
     same: () => { draft.tires.same = !draft.tires.same; saveDraft(); render(); },
     cpd: (el) => { const v = Number(el.dataset.v); draft.tires[el.dataset.end].comp = v; if (draft.tires.same) draft.tires.rear.comp = v; saveDraft(); render(); },
